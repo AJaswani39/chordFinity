@@ -13,6 +13,7 @@ import { NOTE_PRESETS } from '../music/presets';
 type NoteTestingPanelProps = {
   notes: readonly PianoNote[];
   onChange: (notes: PianoNote[]) => void;
+  disabled?: boolean;
 };
 
 function PanelButton({ label, onPress, disabled = false }: {
@@ -28,7 +29,7 @@ function PanelButton({ label, onPress, disabled = false }: {
   );
 }
 
-export function NoteTestingPanel({ notes, onChange }: NoteTestingPanelProps) {
+export function NoteTestingPanel({ notes, onChange, disabled = false }: NoteTestingPanelProps) {
   const [midi, setMidi] = useState(60);
   const [spelling, setSpelling] = useState<Spelling>('sharp');
 
@@ -47,17 +48,19 @@ export function NoteTestingPanel({ notes, onChange }: NoteTestingPanelProps) {
   return (
     <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.heading}>Simulated notes</Text>
-      <Text style={styles.label}>Development only · Microphone inactive</Text>
+      <Text style={styles.label}>
+        {disabled ? 'Stop listening to use simulated notes.' : 'Development only · Simulated input'}
+      </Text>
       <View style={styles.buttons}>
-        <PanelButton label="Previous note" onPress={() => stepNote(-1)} disabled={midi === MIN_PIANO_MIDI} />
-        <PanelButton label="Next note" onPress={() => stepNote(1)} disabled={midi === MAX_PIANO_MIDI} />
-        <PanelButton label={spelling === 'sharp' ? 'Prefer sharps ♯' : 'Prefer flats ♭'} onPress={toggleSpelling} />
-        <PanelButton label="Clear notes" onPress={() => onChange([])} disabled={!notes.length} />
+        <PanelButton label="Previous note" onPress={() => stepNote(-1)} disabled={disabled || midi === MIN_PIANO_MIDI} />
+        <PanelButton label="Next note" onPress={() => stepNote(1)} disabled={disabled || midi === MAX_PIANO_MIDI} />
+        <PanelButton label={spelling === 'sharp' ? 'Prefer sharps ♯' : 'Prefer flats ♭'} onPress={toggleSpelling} disabled={disabled} />
+        <PanelButton label="Clear notes" onPress={() => onChange([])} disabled={disabled || !notes.length} />
       </View>
       <Text accessibilityRole="header" style={styles.heading}>Presets</Text>
       <View style={styles.buttons}>
         {NOTE_PRESETS.map((preset) => (
-          <PanelButton key={preset.label} label={preset.label} onPress={() => {
+          <PanelButton key={preset.label} label={preset.label} disabled={disabled} onPress={() => {
             setMidi(preset.notes[0].midi);
             onChange(preset.notes);
           }} />

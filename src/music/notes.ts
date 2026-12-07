@@ -33,6 +33,12 @@ export function midiToFrequency(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);
 }
 
+export function frequencyToMidi(frequency: number): number | null {
+  if (!Number.isFinite(frequency) || frequency <= 0) return null;
+  const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
+  return midi >= MIN_PIANO_MIDI && midi <= MAX_PIANO_MIDI ? midi : null;
+}
+
 export function midiToNote(midi: number, spelling: Spelling = 'sharp'): PianoNote {
   const frequency = midiToFrequency(midi);
   const name = NAMES[spelling][midi % 12];

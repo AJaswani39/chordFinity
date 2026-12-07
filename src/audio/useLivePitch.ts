@@ -1,0 +1,193 @@
+import { requestRecordingPermissionsAsync, useAudioStream } from 'expo-audio';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Linking } from 'react-native';
+
+import { frequencyToMidi } from '../music/notes';
+import { decodePcm16 } from './pcm';
+import { createPitchFrameBuffer, createPitchTracker, createYinDetector, type PitchReading } from './pitch';
+
+type Phase = 'idle' | 'permission' | 'starting' | 'listening' | 'stopping';
+type Session = {
+  phase: Exclude<Phase, 'idle' | 'stopping'>;
+  cancelled: boolean;
+  recovering: boolean;
+  receivedPcm: boolean;
+  receivedInvalidBuffer: boolean;
+};
+
+export function useLivePitch() {
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [reading, setReading] = useState<PitchReading | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [needsSettings, setNeedsSettings] = useState(false);
+  const [signal, setSignal] = useState<{ rate: number; level: number; candidate: PitchReading | null } | null>(null);
+  const session = useRef<Session | null>(null);
+  const mounted = useRef(false);
+  const lastBufferAt = useRef(0);
+  const consume = useRef<ReturnType<typeof createPitchFrameBuffer> | null>(null);
+  const { stream } = useAudioStream({
+    channels: 1,
+    encoding: 'int16',
+    sampleRate: 48000,
+    onBuffer: ({ data, sampleRate, channels }) => {
+      const current = session.current;
+      const process = consume.current;
+      if (!current || current.cancelled || !process) return;
+      const samples = decodePcm16(data);
+      if (!samples || !Number.isFinite(sampleRate) || sampleRate < 1 ||
+        !Number.isInteger(channels) || channels < 1 || samples.length % channels !== 0) {
+        current.receivedInvalidBuffer = true;
+        return;
+      }
+      current.receivedPcm = true;
+      lastBufferAt.current = Date.now();
+      process(samples, sampleRate, channels);
+    },
+  });
+
+  const stop = useCallback(() => {
+    const current = session.current;
+    if (!current) return;
+    current.cancelled = true;
+    consume.current = null;
+    setReading(null);
+    setSignal(null);
+    if (current.phase === 'listening') {
+      session.current = null;
+      setPhase('idle');
+      stream.stop();
+    } else {
+      // Wait for the outstanding permission/start request before allowing another start.
+      setPhase('stopping');
+    }
+  }, [stream]);
+
+  useEffect(() => {
+    mounted.current = true;
+    // Fast Refresh can preserve the native stream and React state after running cleanup.
+    // Finish the cancelled session so the next Start Listening press opens a fresh stream.
+    if (session.current?.cancelled) stop();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'background' && session.current?.phase !== 'permission') stop();
+    });
+    const status = stream?.addListener('audioStreamStatus', ({ isStreaming }) => {
+      if (!isStreaming && session.current?.phase === 'listening' && !stream.isStreaming) {
+        stop();
+        setMessage('Microphone capture was interrupted.');
+      }
+    });
+    return () => {
+      mounted.current = false;
+      appState.remove();
+      status?.remove();
+      consume.current = null;
+      if (session.current) session.current.cancelled = true;
+      // useAudioStream also releases its native shared object on unmount.
+    };
+  }, [stop, stream]);
+
+  const start = useCallback(async (recovering: boolean) => {
+    if (!stream || session.current) return;
+    const current: Session = {
+      phase: 'permission',
+      cancelled: false,
+      recovering,
+      receivedPcm: false,
+      receivedInvalidBuffer: false,
+    };
+    session.current = current;
+    setMessage(recovering ? 'Restarting microphone capture…' : null);
+    setNeedsSettings(false);
+
+    try {
+      if (!recovering) {
+        setPhase('permission');
+        const permission = await requestRecordingPermissionsAsync();
+        if (current.cancelled) return;
+        if (!permission.granted) {
+          setNeedsSettings(!permission.canAskAgain);
+          setMessage(permission.canAskAgain
+            ? 'Microphone permission was denied. Tap Start Listening to try again.'
+            : 'Enable microphone access in Settings to listen for notes.');
+          return;
+        }
+      }
+      if (AppState.currentState === 'background') {
+        setMessage('Return to the app and tap Start Listening again.');
+        return;
+      }
+
+      current.phase = 'starting';
+      setPhase('starting');
+      await stream.start();
+      if (current.cancelled || !mounted.current) return;
+      if (!stream.isStreaming) {
+        setMessage('Microphone capture stopped before it was ready.');
+        return;
+      }
+
+      const detect = createYinDetector();
+      const track = createPitchTracker();
+      let lastDiagnosticAt = 0;
+      lastBufferAt.current = Date.now();
+      consume.current = createPitchFrameBuffer((frame, rate) => {
+        const pitch = detect(frame, rate);
+        const midi = pitch ? frequencyToMidi(pitch.frequency) : null;
+        const candidate = pitch && midi !== null ? { ...pitch, midi } : null;
+        const confirmed = track(candidate);
+        setReading(confirmed);
+        if (__DEV__ && lastBufferAt.current - lastDiagnosticAt >= 200) {
+          lastDiagnosticAt = lastBufferAt.current;
+          let energy = 0;
+          for (const sample of frame) energy += sample * sample;
+          const rms = Math.sqrt(energy / frame.length);
+          setSignal({ rate, level: 20 * Math.log10(rms), candidate });
+        }
+        return !confirmed && candidate !== null && candidate.confidence >= 0.95;
+      });
+      current.phase = 'listening';
+      setMessage(null);
+      setPhase('listening');
+    } catch {
+      if (!current.cancelled) setMessage('Could not start microphone capture. Try again.');
+    } finally {
+      if (current.phase !== 'listening') {
+        if (current.phase === 'starting' && mounted.current) stream.stop();
+        if (session.current === current) session.current = null;
+        if (mounted.current) setPhase('idle');
+      }
+    }
+  }, [stream]);
+
+  useEffect(() => {
+    if (phase !== 'listening') return;
+    const timer = setInterval(() => {
+      const current = session.current;
+      if (current?.phase !== 'listening' || current.cancelled || Date.now() - lastBufferAt.current <= 2000) return;
+      stop();
+      if (!current.recovering && !current.receivedInvalidBuffer && AppState.currentState === 'active') {
+        void start(true);
+        return;
+      }
+      setMessage(current.receivedPcm
+        ? 'Microphone audio stopped again. Tap Start Listening to retry.'
+        : current.receivedInvalidBuffer
+          ? 'Microphone returned invalid PCM audio. Tap Start Listening to retry.'
+          : 'Microphone opened, but no audio buffers arrived. Tap Start Listening to retry.');
+    }, 500);
+    return () => clearInterval(timer);
+  }, [phase, start, stop]);
+
+  async function openSettings() {
+    try {
+      await Linking.openSettings();
+    } catch {
+      if (mounted.current) setMessage('Open system Settings and enable microphone access.');
+    }
+  }
+
+  return {
+    available: !!stream, phase, reading, message, needsSettings, signal,
+    start: () => start(false), stop, openSettings,
+  };
+}
