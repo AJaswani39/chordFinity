@@ -1,10 +1,14 @@
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import { GrandStaff } from './src/components/GrandStaff';
+import { GrandStaff, type StaffNote } from './src/components/GrandStaff';
+import { NoteTestingPanel } from './src/components/NoteTestingPanel';
 
 export default function App() {
+  const [notes, setNotes] = useState<StaffNote[]>([]);
+
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.screen}>
@@ -21,7 +25,7 @@ export default function App() {
             </View>
 
             <View style={styles.staffPanel}>
-              <GrandStaff color="#ECE9F5" />
+              <GrandStaff color="#ECE9F5" notes={notes} />
             </View>
 
             <View style={styles.chordPanel}>
@@ -32,6 +36,7 @@ export default function App() {
             <Pressable accessibilityRole="button" disabled style={styles.button}>
               <Text style={styles.buttonText}>Start Listening</Text>
             </Pressable>
+            {__DEV__ && <NoteTestingPanel notes={notes} onChange={setNotes} />}
           </View>
         </ScrollView>
       </SafeAreaView>
