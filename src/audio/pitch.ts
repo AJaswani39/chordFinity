@@ -1,6 +1,7 @@
 export type Pitch = { frequency: number; confidence: number };
 export type PitchDetector = (samples: Float32Array, sampleRate: number) => Pitch | null;
 export type PitchReading = Pitch & { midi: number };
+export const STRONG_PITCH_CONFIDENCE = 0.95;
 
 const MIN_FREQUENCY = 27.5 / 2 ** (1 / 24);
 const MAX_FREQUENCY = 4186.009 * 2 ** (1 / 24);
@@ -97,12 +98,14 @@ export function createPitchTracker() {
   let active: PitchReading | null = null;
   let candidateMidi: number | null = null;
   let agreement = 0;
+  let strongAgreement = 0;
   let missing = 0;
 
   return (reading: PitchReading | null): PitchReading | null => {
     if (!reading) {
       candidateMidi = null;
       agreement = 0;
+      strongAgreement = 0;
       if (++missing >= RELEASE_FRAMES) active = null;
       return active;
     }
@@ -111,16 +114,20 @@ export function createPitchTracker() {
     if (active?.midi === reading.midi) {
       candidateMidi = null;
       agreement = 0;
+      strongAgreement = 0;
       active = {
         midi: active.midi,
         frequency: active.frequency * 0.7 + reading.frequency * 0.3,
         confidence: active.confidence * 0.7 + reading.confidence * 0.3,
       };
     } else {
-      agreement = reading.midi === candidateMidi ? agreement + 1 : 1;
+      const sameCandidate = reading.midi === candidateMidi;
+      agreement = sameCandidate ? agreement + 1 : 1;
+      strongAgreement = reading.confidence >= STRONG_PITCH_CONFIDENCE
+        ? (sameCandidate ? strongAgreement : 0) + 1
+        : 0;
       candidateMidi = reading.midi;
-      const requiredFrames = active === null && reading.confidence >= 0.95 ? 2 : 3;
-      if (agreement >= requiredFrames) active = reading;
+      if (strongAgreement >= 2 || agreement >= 3) active = reading;
     }
     return active;
   };

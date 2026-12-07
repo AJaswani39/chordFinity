@@ -163,7 +163,7 @@ test('assembles overlapping PCM frames from chunks and resets when the sample ra
 test('debounces note onset, transitions, and silence, and smooths frequency jitter', () => {
   const track = createPitchTracker();
   const a = { midi: 69, frequency: 440, confidence: 0.94 };
-  const b = { midi: 71, frequency: 494, confidence: 0.96 };
+  const b = { midi: 71, frequency: 494, confidence: 0.94 };
   assert.equal(track(a), null);
   assert.equal(track(a), null);
   assert.equal(track(a), a);
@@ -174,6 +174,20 @@ test('debounces note onset, transitions, and silence, and smooths frequency jitt
   assert.equal(track(b), b);
   for (let frame = 0; frame < 2; frame++) assert.equal(track(null), b);
   assert.equal(track(null), null);
+});
+
+test('confirms a strong change in two frames while an isolated frame leaves the staff stable', () => {
+  const track = createPitchTracker();
+  const c = { midi: 60, frequency: 261.63, confidence: 0.98 };
+  const e = { midi: 64, frequency: 329.63, confidence: 0.97 };
+  assert.equal(track(c), null);
+  assert.equal(track(c), c);
+  assert.equal(track(e), c);
+  assert.equal(track(e), e);
+
+  assert.equal(track({ ...c, confidence: 0.85 }), e);
+  assert.equal(track(c), e);
+  assert.equal(track(c), c);
 });
 
 test('shows a quiet decaying note by the end of a single 100 ms microphone buffer', () => {

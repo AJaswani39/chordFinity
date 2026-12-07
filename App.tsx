@@ -19,9 +19,11 @@ const MICROPHONE_STATUS = {
 export default function App() {
   const [notes, setNotes] = useState<StaffNote[]>([]);
   const microphone = useLivePitch();
-  const { available, phase, reading, message, needsSettings, signal } = microphone;
+  const { available, phase, reading, provisional, message, needsSettings, signal } = microphone;
   const isLive = phase === 'listening';
   const liveNote = reading ? midiToNote(reading.midi) : null;
+  const displayedReading = provisional ?? reading;
+  const displayedNote = provisional ? midiToNote(provisional.midi) : liveNote;
   const simulated = phase === 'idle' && notes.length > 0;
   const staffNotes = isLive && liveNote ? [liveNote] : simulated ? notes : [];
   const listeningButtonDisabled = !available || phase === 'permission' || phase === 'stopping';
@@ -62,15 +64,15 @@ export default function App() {
             </View>
 
             <View style={styles.notePanel}>
-              <Text style={styles.secondary}>Detected note</Text>
-              <Text style={styles.noteName}>{liveNote ? `${liveNote.name}${liveNote.octave}` : '—'}</Text>
+              <Text style={styles.secondary}>{provisional ? 'Estimated note · Confirming…' : 'Detected note'}</Text>
+              <Text style={styles.noteName}>{displayedNote ? `${displayedNote.name}${displayedNote.octave}` : '—'}</Text>
               <Text style={styles.secondary}>
-                Frequency · {reading ? `${reading.frequency.toFixed(2)} Hz` : '—'}
+                Frequency · {displayedReading ? `${displayedReading.frequency.toFixed(2)} Hz` : '—'}
               </Text>
               <Text style={styles.secondary}>
-                Confidence · {reading ? `${Math.round(reading.confidence * 100)}%` : '—'}
+                Confidence · {displayedReading ? `${Math.round(displayedReading.confidence * 100)}%` : '—'}
               </Text>
-              {isLive && !reading && <Text style={styles.secondary}>Waiting for a clear note</Text>}
+              {isLive && !displayedReading && <Text style={styles.secondary}>Waiting for a clear note</Text>}
               {__DEV__ && isLive && (
                 <Text style={styles.secondary}>
                   {signal

@@ -4,7 +4,13 @@ import { AppState, Linking } from 'react-native';
 
 import { frequencyToMidi } from '../music/notes';
 import { createPcmWorkQueue, decodePcm16 } from './pcm';
-import { createPitchFrameBuffer, createPitchTracker, createYinDetector, type PitchReading } from './pitch';
+import {
+  createPitchFrameBuffer,
+  createPitchTracker,
+  createYinDetector,
+  STRONG_PITCH_CONFIDENCE,
+  type PitchReading,
+} from './pitch';
 
 type Phase = 'idle' | 'permission' | 'starting' | 'listening' | 'stopping';
 type Session = {
@@ -18,6 +24,7 @@ type Session = {
 export function useLivePitch() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [reading, setReading] = useState<PitchReading | null>(null);
+  const [provisional, setProvisional] = useState<PitchReading | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [needsSettings, setNeedsSettings] = useState(false);
   const [signal, setSignal] = useState<{ rate: number; level: number; candidate: PitchReading | null } | null>(null);
@@ -58,6 +65,7 @@ export function useLivePitch() {
     pcmWork.cancel();
     consume.current = null;
     setReading(null);
+    setProvisional(null);
     setSignal(null);
     setPhase('stopping');
     // An outstanding permission/start request performs its own cleanup when it settles.
@@ -158,6 +166,9 @@ export function useLivePitch() {
         const candidate = pitch && midi !== null ? { ...pitch, midi } : null;
         const confirmed = track(candidate);
         setReading(confirmed);
+        const uncertain = candidate !== null && candidate.midi !== confirmed?.midi;
+        const strongCandidate = uncertain && candidate.confidence >= STRONG_PITCH_CONFIDENCE;
+        setProvisional(strongCandidate ? candidate : null);
         if (__DEV__ && candidate) {
           lastCandidate = candidate;
           lastCandidateAt = lastBufferAt.current;
@@ -173,7 +184,7 @@ export function useLivePitch() {
             candidate: lastBufferAt.current - lastCandidateAt < 400 ? lastCandidate : null,
           });
         }
-        return !confirmed && candidate !== null && candidate.confidence >= 0.95;
+        return strongCandidate;
       });
       current.phase = 'listening';
       setMessage(null);
@@ -219,7 +230,7 @@ export function useLivePitch() {
   }
 
   return {
-    available: !!stream, phase, reading, message, needsSettings, signal,
+    available: !!stream, phase, reading, provisional, message, needsSettings, signal,
     start: () => start(false), stop: () => stop(), openSettings,
   };
 }
