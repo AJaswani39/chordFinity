@@ -11,3 +11,33 @@ export function decodePcm16(data: ArrayBuffer): Float32Array | null {
   }
   return samples;
 }
+
+type PcmWork = (droppedPreviousBuffer: boolean) => void;
+
+export function createPcmWorkQueue() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: PcmWork | undefined;
+  let dropped = false;
+
+  return {
+    enqueue(work: PcmWork) {
+      dropped ||= pending !== undefined;
+      pending = work;
+      if (timer !== undefined) return;
+      timer = setTimeout(() => {
+        const run = pending;
+        const hadDrop = dropped;
+        timer = undefined;
+        pending = undefined;
+        dropped = false;
+        run?.(hadDrop);
+      }, 0);
+    },
+    cancel() {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+      pending = undefined;
+      dropped = false;
+    },
+  };
+}

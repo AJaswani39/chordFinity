@@ -47,6 +47,15 @@ export default function App() {
               </Text>
             </View>
 
+            <Pressable
+              accessibilityRole="button"
+              disabled={listeningButtonDisabled}
+              onPress={phase === 'idle' ? microphone.start : microphone.stop}
+              style={[styles.button, listeningButtonDisabled && styles.disabled]}
+            >
+              <Text style={styles.buttonText}>{listeningButtonLabel}</Text>
+            </Pressable>
+
             <View style={styles.staffPanel}>
               {simulated && <Text style={styles.secondary}>Simulated notes</Text>}
               <GrandStaff color="#ECE9F5" notes={staffNotes} />
@@ -65,7 +74,7 @@ export default function App() {
               {__DEV__ && isLive && (
                 <Text style={styles.secondary}>
                   {signal
-                    ? `Mic input · ${Number.isFinite(signal.level) ? `${Math.round(signal.level)} dBFS` : 'Silent'} · ${signal.rate} Hz sample rate · ${signal.candidate ? `Pitch candidate ${signal.candidate.frequency.toFixed(1)} Hz` : 'No pitch candidate'}`
+                    ? `Mic input · ${Number.isFinite(signal.level) ? `${Math.round(signal.level)} dBFS` : 'Silent'} · ${signal.rate} Hz sample rate · ${signal.candidate ? `Recent pitch candidate ${signal.candidate.frequency.toFixed(1)} Hz` : 'No pitch candidate'}`
                     : 'Waiting for microphone samples'}
                 </Text>
               )}
@@ -77,14 +86,6 @@ export default function App() {
                 <Text style={styles.buttonText}>Open Settings</Text>
               </Pressable>
             )}
-            <Pressable
-              accessibilityRole="button"
-              disabled={listeningButtonDisabled}
-              onPress={phase === 'idle' ? microphone.start : microphone.stop}
-              style={[styles.button, listeningButtonDisabled && styles.disabled]}
-            >
-              <Text style={styles.buttonText}>{listeningButtonLabel}</Text>
-            </Pressable>
             {__DEV__ && <NoteTestingPanel notes={notes} onChange={setNotes} disabled={phase !== 'idle'} />}
           </View>
         </ScrollView>

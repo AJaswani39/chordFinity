@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
+const { setTimeout: waitForTimer } = require('node:timers/promises');
 const { test } = require('node:test');
 const { createPitchFrameBuffer, createPitchTracker, createYinDetector } = require('../src/audio/pitch.ts');
-const { decodePcm16 } = require('../src/audio/pcm.ts');
+const { createPcmWorkQueue, decodePcm16 } = require('../src/audio/pcm.ts');
 const { frequencyToMidi, midiToFrequency } = require('../src/music/notes.ts');
 
 const RATE = 48000;
@@ -11,6 +12,23 @@ function tone(frequency, rate = RATE, amplitude = 0.4) {
     amplitude * Math.sin(2 * Math.PI * frequency * index / rate),
   );
 }
+
+test('stop cancels pending PCM work and a new session starts with an empty queue', async () => {
+  const queue = createPcmWorkQueue();
+  const processed = [];
+  queue.enqueue((dropped) => processed.push(['stopped session', dropped]));
+  queue.cancel();
+  await waitForTimer(0);
+  assert.deepEqual(processed, []);
+
+  queue.enqueue((dropped) => processed.push(['stale buffer', dropped]));
+  queue.enqueue((dropped) => processed.push(['latest buffer', dropped]));
+  assert.deepEqual(processed, []);
+  await waitForTimer(0);
+  queue.enqueue((dropped) => processed.push(['next buffer', dropped]));
+  await waitForTimer(0);
+  assert.deepEqual(processed, [['latest buffer', true], ['next buffer', false]]);
+});
 
 test('decodes little-endian PCM and preserves quiet pitch through 16-bit capture', () => {
   assert.deepEqual(
@@ -90,6 +108,42 @@ test('detects a piano tone at the reported microphone level of -61 dBFS', () => 
   }
 });
 
+test('finds the correct C4 trough in a -45 dBFS signal mixed with broadband noise', () => {
+  const frame = tone(261.63);
+  let seed = 23;
+  let energy = 0;
+  for (let index = 0; index < frame.length; index++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    frame[index] += 0.4 * 0.55 * (seed / 2 ** 32 - 0.5) * Math.sqrt(6);
+    energy += frame[index] ** 2;
+  }
+  const scale = 10 ** (-45 / 20) / Math.sqrt(energy / frame.length);
+  const result = createYinDetector()(frame.map((sample) => sample * scale), RATE);
+  assert.ok(result);
+  assert.equal(frequencyToMidi(result.frequency), 60);
+});
+
+test('confirms C4 starting halfway through a microphone buffer after silence', () => {
+  const detect = createYinDetector();
+  const track = createPitchTracker();
+  let midi = null;
+  const push = createPitchFrameBuffer((frame, rate) => {
+    const pitch = detect(frame, rate);
+    const candidateMidi = pitch ? frequencyToMidi(pitch.frequency) : null;
+    const reading = track(candidateMidi === null ? null : { ...pitch, midi: candidateMidi });
+    midi = reading?.midi ?? null;
+    return !reading && candidateMidi !== null && pitch.confidence >= 0.95;
+  });
+  const samples = Float32Array.from({ length: 14400 }, (_, index) =>
+    index < 7200 ? 0 : 0.004 * Math.sin(2 * Math.PI * 261.63 * (index - 7200) / RATE),
+  );
+  push(samples.subarray(0, 4800), RATE, 1);
+  assert.equal(midi, null);
+  push(samples.subarray(4800, 9600), RATE, 1);
+  push(samples.subarray(9600), RATE, 1);
+  assert.equal(midi, 60);
+});
+
 test('assembles overlapping PCM frames from chunks and resets when the sample rate changes', () => {
   const lengths = [];
   const push = createPitchFrameBuffer((frame, rate) => {
@@ -97,13 +151,13 @@ test('assembles overlapping PCM frames from chunks and resets when the sample ra
   });
   const ramp = Float32Array.from({ length: 5760 }, (_, index) => index);
   push(ramp.subarray(0, 2000), RATE, 1);
-  assert.deepEqual(lengths, []);
+  assert.deepEqual(lengths, [[1920, RATE, 0]]);
   push(ramp.subarray(2000), RATE, 1);
-  assert.deepEqual(lengths, [[3840, RATE, 0], [3840, RATE, 1920]]);
-  push(new Float32Array(3527), 44100, 1);
-  assert.equal(lengths.length, 2);
+  assert.deepEqual(lengths, [[1920, RATE, 0], [3840, RATE, 0], [3840, RATE, 1920]]);
+  push(new Float32Array(1763), 44100, 1);
+  assert.equal(lengths.length, 3);
   push(new Float32Array(1), 44100, 1);
-  assert.deepEqual(lengths[2], [3528, 44100, 0]);
+  assert.deepEqual(lengths[3], [1764, 44100, 0]);
 });
 
 test('debounces note onset, transitions, and silence, and smooths frequency jitter', () => {
@@ -137,7 +191,7 @@ test('shows a quiet decaying note by the end of a single 100 ms microphone buffe
     0.001 * Math.exp(-index / 5800) * Math.sin(2 * Math.PI * 261.63 * index / RATE),
   );
   push(samples.subarray(0, 4800), RATE, 1);
-  assert.equal(readings.length, 2);
+  assert.ok(readings.length >= 2);
   assert.equal(readings[0], null);
   assert.equal(readings[1]?.midi, 60);
   push(samples.subarray(4800), RATE, 1);

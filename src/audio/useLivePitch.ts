@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import { frequencyToMidi } from '../music/notes';
-import { decodePcm16 } from './pcm';
+import { createPcmWorkQueue, decodePcm16 } from './pcm';
 import { createPitchFrameBuffer, createPitchTracker, createYinDetector, type PitchReading } from './pitch';
 
 type Phase = 'idle' | 'permission' | 'starting' | 'listening' | 'stopping';
@@ -24,6 +24,8 @@ export function useLivePitch() {
   const session = useRef<Session | null>(null);
   const mounted = useRef(false);
   const lastBufferAt = useRef(0);
+  const stopTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [pcmWork] = useState(createPcmWorkQueue);
   const consume = useRef<ReturnType<typeof createPitchFrameBuffer> | null>(null);
   const { stream } = useAudioStream({
     channels: 1,
@@ -33,34 +35,49 @@ export function useLivePitch() {
       const current = session.current;
       const process = consume.current;
       if (!current || current.cancelled || !process) return;
-      const samples = decodePcm16(data);
-      if (!samples || !Number.isFinite(sampleRate) || sampleRate < 1 ||
-        !Number.isInteger(channels) || channels < 1 || samples.length % channels !== 0) {
+      if (!(data instanceof ArrayBuffer) || !data.byteLength ||
+        !Number.isFinite(sampleRate) || sampleRate < 1 || !Number.isInteger(channels) ||
+        channels < 1 || data.byteLength % (2 * channels) !== 0) {
         current.receivedInvalidBuffer = true;
         return;
       }
       current.receivedPcm = true;
       lastBufferAt.current = Date.now();
-      process(samples, sampleRate, channels);
+      pcmWork.enqueue((dropped) => {
+        if (session.current !== current || current.cancelled) return;
+        const samples = decodePcm16(data);
+        if (samples) process(samples, sampleRate, channels, dropped);
+      });
     },
   });
 
-  const stop = useCallback(() => {
+  const stop = useCallback((afterStop?: () => void) => {
     const current = session.current;
     if (!current) return;
     current.cancelled = true;
+    pcmWork.cancel();
     consume.current = null;
     setReading(null);
     setSignal(null);
-    if (current.phase === 'listening') {
+    setPhase('stopping');
+    // An outstanding permission/start request performs its own cleanup when it settles.
+    if (current.phase !== 'listening' || stopTimer.current !== undefined) return;
+    stopTimer.current = setTimeout(() => {
+      stopTimer.current = undefined;
+      if (!mounted.current || session.current !== current) return;
+      try {
+        stream.stop();
+      } catch {
+        session.current = null;
+        setPhase('idle');
+        setMessage('Could not release the microphone. Reload the app before trying again.');
+        return;
+      }
       session.current = null;
       setPhase('idle');
-      stream.stop();
-    } else {
-      // Wait for the outstanding permission/start request before allowing another start.
-      setPhase('stopping');
-    }
-  }, [stream]);
+      afterStop?.();
+    }, 32);
+  }, [pcmWork, stream]);
 
   useEffect(() => {
     mounted.current = true;
@@ -80,11 +97,14 @@ export function useLivePitch() {
       mounted.current = false;
       appState.remove();
       status?.remove();
+      pcmWork.cancel();
+      if (stopTimer.current !== undefined) clearTimeout(stopTimer.current);
+      stopTimer.current = undefined;
       consume.current = null;
       if (session.current) session.current.cancelled = true;
       // useAudioStream also releases its native shared object on unmount.
     };
-  }, [stop, stream]);
+  }, [pcmWork, stop, stream]);
 
   const start = useCallback(async (recovering: boolean) => {
     if (!stream || session.current) return;
@@ -129,6 +149,8 @@ export function useLivePitch() {
       const detect = createYinDetector();
       const track = createPitchTracker();
       let lastDiagnosticAt = 0;
+      let lastCandidateAt = 0;
+      let lastCandidate: PitchReading | null = null;
       lastBufferAt.current = Date.now();
       consume.current = createPitchFrameBuffer((frame, rate) => {
         const pitch = detect(frame, rate);
@@ -136,12 +158,20 @@ export function useLivePitch() {
         const candidate = pitch && midi !== null ? { ...pitch, midi } : null;
         const confirmed = track(candidate);
         setReading(confirmed);
+        if (__DEV__ && candidate) {
+          lastCandidate = candidate;
+          lastCandidateAt = lastBufferAt.current;
+        }
         if (__DEV__ && lastBufferAt.current - lastDiagnosticAt >= 200) {
           lastDiagnosticAt = lastBufferAt.current;
           let energy = 0;
           for (const sample of frame) energy += sample * sample;
           const rms = Math.sqrt(energy / frame.length);
-          setSignal({ rate, level: 20 * Math.log10(rms), candidate });
+          setSignal({
+            rate,
+            level: 20 * Math.log10(rms),
+            candidate: lastBufferAt.current - lastCandidateAt < 400 ? lastCandidate : null,
+          });
         }
         return !confirmed && candidate !== null && candidate.confidence >= 0.95;
       });
@@ -164,11 +194,13 @@ export function useLivePitch() {
     const timer = setInterval(() => {
       const current = session.current;
       if (current?.phase !== 'listening' || current.cancelled || Date.now() - lastBufferAt.current <= 2000) return;
-      stop();
       if (!current.recovering && !current.receivedInvalidBuffer && AppState.currentState === 'active') {
-        void start(true);
+        stop(() => {
+          if (AppState.currentState === 'active') void start(true);
+        });
         return;
       }
+      stop();
       setMessage(current.receivedPcm
         ? 'Microphone audio stopped again. Tap Start Listening to retry.'
         : current.receivedInvalidBuffer
@@ -188,6 +220,6 @@ export function useLivePitch() {
 
   return {
     available: !!stream, phase, reading, message, needsSettings, signal,
-    start: () => start(false), stop, openSettings,
+    start: () => start(false), stop: () => stop(), openSettings,
   };
 }
