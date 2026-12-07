@@ -1,12 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLivePitch } from './src/audio/useLivePitch';
 import { GrandStaff, type StaffNote } from './src/components/GrandStaff';
 import { NoteTestingPanel } from './src/components/NoteTestingPanel';
-import { midiToNote } from './src/music/notes';
+import { midiToNote, type Spelling } from './src/music/notes';
 
 const MICROPHONE_STATUS = {
   idle: 'Not listening',
@@ -18,14 +18,31 @@ const MICROPHONE_STATUS = {
 
 export default function App() {
   const [notes, setNotes] = useState<StaffNote[]>([]);
+  const [spellingOverride, setSpellingOverride] = useState<Spelling | null>(null);
+  const spelling = spellingOverride ?? 'sharp';
   const microphone = useLivePitch();
-  const { available, phase, reading, provisional, message, needsSettings, signal } = microphone;
+  const {
+    available, phase, mode, reading, provisional, polyphonicReadings, polyphonicTiming,
+    message, needsSettings, signal,
+  } = microphone;
   const isLive = phase === 'listening';
-  const liveNote = reading ? midiToNote(reading.midi) : null;
+  const isPolyphonic = mode === 'polyphonic';
+  const polyphonicNotes = useMemo(
+    () => polyphonicReadings.map((note) => midiToNote(note.midi, spelling)),
+    [polyphonicReadings, spelling],
+  );
+  const simulatedNotes = useMemo(
+    () => spellingOverride
+      ? notes.map((note) => ({ ...note, ...midiToNote(note.midi, spellingOverride) }))
+      : notes,
+    [notes, spellingOverride],
+  );
+  const liveNote = reading ? midiToNote(reading.midi, spelling) : null;
   const displayedReading = provisional ?? reading;
-  const displayedNote = provisional ? midiToNote(provisional.midi) : liveNote;
-  const simulated = phase === 'idle' && notes.length > 0;
-  const staffNotes = isLive && liveNote ? [liveNote] : simulated ? notes : [];
+  const displayedNote = provisional ? midiToNote(provisional.midi, spelling) : liveNote;
+  const simulated = phase === 'idle' && simulatedNotes.length > 0;
+  const liveStaffNotes = isPolyphonic ? polyphonicNotes : liveNote ? [liveNote] : [];
+  const staffNotes = isLive ? liveStaffNotes : simulated ? simulatedNotes : [];
   const listeningButtonDisabled = !available || phase === 'permission' || phase === 'stopping';
   const listeningButtonLabel = phase === 'idle' ? 'Start Listening'
     : phase === 'permission' ? 'Requesting Permission…'
@@ -49,6 +66,21 @@ export default function App() {
               </Text>
             </View>
 
+            <View style={styles.modeSelector}>
+              {(['monophonic', 'polyphonic'] as const).map((choice) => (
+                <Pressable
+                  key={choice}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: mode === choice }}
+                  disabled={phase !== 'idle'}
+                  onPress={() => microphone.selectMode(choice)}
+                  style={[styles.modeButton, mode === choice && styles.selectedMode]}
+                >
+                  <Text style={styles.buttonText}>{choice === 'monophonic' ? 'Monophonic' : 'Polyphonic'}</Text>
+                </Pressable>
+              ))}
+            </View>
+
             <Pressable
               accessibilityRole="button"
               disabled={listeningButtonDisabled}
@@ -59,28 +91,59 @@ export default function App() {
             </Pressable>
 
             <View style={styles.staffPanel}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint={spelling === 'sharp' ? 'Switch to flats' : 'Switch to sharps'}
+                onPress={() => setSpellingOverride((previous) => previous === 'flat' ? 'sharp' : 'flat')}
+                style={styles.spellingButton}
+              >
+                <Text style={styles.secondary}>{spelling === 'sharp' ? 'Prefer sharps ♯' : 'Prefer flats ♭'}</Text>
+              </Pressable>
               {simulated && <Text style={styles.secondary}>Simulated notes</Text>}
               <GrandStaff color="#ECE9F5" notes={staffNotes} />
             </View>
 
-            <View style={styles.notePanel}>
-              <Text style={styles.secondary}>{provisional ? 'Estimated note · Confirming…' : 'Detected note'}</Text>
-              <Text style={styles.noteName}>{displayedNote ? `${displayedNote.name}${displayedNote.octave}` : '—'}</Text>
-              <Text style={styles.secondary}>
-                Frequency · {displayedReading ? `${displayedReading.frequency.toFixed(2)} Hz` : '—'}
-              </Text>
-              <Text style={styles.secondary}>
-                Confidence · {displayedReading ? `${Math.round(displayedReading.confidence * 100)}%` : '—'}
-              </Text>
-              {isLive && !displayedReading && <Text style={styles.secondary}>Waiting for a clear note</Text>}
-              {__DEV__ && isLive && (
+            {isPolyphonic ? (
+              <View style={styles.notePanel}>
+                <Text style={styles.secondary}>Detected notes</Text>
+                {polyphonicNotes.length === 0 ? (
+                  <Text style={styles.secondary}>{isLive ? 'Waiting for clear notes' : '—'}</Text>
+                ) : (
+                  <View style={styles.noteList}>
+                    {polyphonicNotes.map((note, index) => (
+                      <View key={note.midi} style={styles.noteRow}>
+                        <Text style={styles.polyphonicNote}>{note.name}{note.octave}</Text>
+                        <Text style={styles.secondary}>{Math.round(polyphonicReadings[index].confidence * 100)}%</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                {__DEV__ && polyphonicTiming && (
+                  <Text style={styles.secondary}>
+                    Processing · {polyphonicTiming.average.toFixed(1)} ms avg · {polyphonicTiming.peak.toFixed(1)} ms peak
+                  </Text>
+                )}
+              </View>
+            ) : (
+              <View style={styles.notePanel}>
+                <Text style={styles.secondary}>{provisional ? 'Estimated note · Confirming…' : 'Detected note'}</Text>
+                <Text style={styles.noteName}>{displayedNote ? `${displayedNote.name}${displayedNote.octave}` : '—'}</Text>
                 <Text style={styles.secondary}>
-                  {signal
-                    ? `Mic input · ${Number.isFinite(signal.level) ? `${Math.round(signal.level)} dBFS` : 'Silent'} · ${signal.rate} Hz sample rate · ${signal.candidate ? `Recent pitch candidate ${signal.candidate.frequency.toFixed(1)} Hz` : 'No pitch candidate'}`
-                    : 'Waiting for microphone samples'}
+                  Frequency · {displayedReading ? `${displayedReading.frequency.toFixed(2)} Hz` : '—'}
                 </Text>
-              )}
-            </View>
+                <Text style={styles.secondary}>
+                  Confidence · {displayedReading ? `${Math.round(displayedReading.confidence * 100)}%` : '—'}
+                </Text>
+                {isLive && !displayedReading && <Text style={styles.secondary}>Waiting for a clear note</Text>}
+                {__DEV__ && isLive && (
+                  <Text style={styles.secondary}>
+                    {signal
+                      ? `Mic input · ${Number.isFinite(signal.level) ? `${Math.round(signal.level)} dBFS` : 'Silent'} · ${signal.rate} Hz sample rate · ${signal.candidate ? `Recent pitch candidate ${signal.candidate.frequency.toFixed(1)} Hz` : 'No pitch candidate'}`
+                      : 'Waiting for microphone samples'}
+                  </Text>
+                )}
+              </View>
+            )}
 
             {message && <Text accessibilityLiveRegion="polite" style={styles.secondary}>{message}</Text>}
             {needsSettings && (
@@ -88,7 +151,7 @@ export default function App() {
                 <Text style={styles.buttonText}>Open Settings</Text>
               </Pressable>
             )}
-            {__DEV__ && <NoteTestingPanel notes={notes} onChange={setNotes} disabled={phase !== 'idle'} />}
+            {__DEV__ && <NoteTestingPanel notes={simulatedNotes} onChange={setNotes} disabled={phase !== 'idle'} />}
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -106,6 +169,26 @@ const styles = StyleSheet.create({
   statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#9689AC' },
   activeDot: { backgroundColor: '#91DBAD' },
   secondary: { color: '#C1B8D0', fontSize: 15, flexShrink: 1 },
+  modeSelector: { flexDirection: 'row', gap: 8 },
+  modeButton: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+    padding: 8,
+    borderRadius: 12,
+    borderColor: '#393045',
+    borderWidth: 1,
+    backgroundColor: '#1B1726',
+  },
+  selectedMode: { backgroundColor: '#312644', borderColor: '#BEA8FF' },
+  spellingButton: {
+    alignSelf: 'flex-end',
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: '#312644',
+  },
   staffPanel: {
     backgroundColor: '#1B1726',
     borderColor: '#393045',
@@ -124,6 +207,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   noteName: { color: '#F6F2FF', fontSize: 32 },
+  noteList: { width: '100%', gap: 4 },
+  noteRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  polyphonicNote: { color: '#F6F2FF', fontSize: 20 },
   button: {
     alignItems: 'center',
     justifyContent: 'center',

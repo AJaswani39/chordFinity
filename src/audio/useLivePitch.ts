@@ -11,8 +11,11 @@ import {
   STRONG_PITCH_CONFIDENCE,
   type PitchReading,
 } from './pitch';
+import { createPolyphonicDetector, createPolyphonicTracker, createSpectralFrameBuffer } from './polyphonic';
 
 type Phase = 'idle' | 'permission' | 'starting' | 'listening' | 'stopping';
+type DetectionMode = 'monophonic' | 'polyphonic';
+const EMPTY_POLYPHONIC_READINGS: readonly PitchReading[] = [];
 type Session = {
   phase: Exclude<Phase, 'idle' | 'stopping'>;
   cancelled: boolean;
@@ -23,8 +26,11 @@ type Session = {
 
 export function useLivePitch() {
   const [phase, setPhase] = useState<Phase>('idle');
+  const [mode, setMode] = useState<DetectionMode>('monophonic');
   const [reading, setReading] = useState<PitchReading | null>(null);
   const [provisional, setProvisional] = useState<PitchReading | null>(null);
+  const [polyphonicReadings, setPolyphonicReadings] = useState(EMPTY_POLYPHONIC_READINGS);
+  const [polyphonicTiming, setPolyphonicTiming] = useState<{ average: number; peak: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [needsSettings, setNeedsSettings] = useState(false);
   const [signal, setSignal] = useState<{ rate: number; level: number; candidate: PitchReading | null } | null>(null);
@@ -66,6 +72,8 @@ export function useLivePitch() {
     consume.current = null;
     setReading(null);
     setProvisional(null);
+    setPolyphonicReadings(EMPTY_POLYPHONIC_READINGS);
+    setPolyphonicTiming(null);
     setSignal(null);
     setPhase('stopping');
     // An outstanding permission/start request performs its own cleanup when it settles.
@@ -154,38 +162,67 @@ export function useLivePitch() {
         return;
       }
 
-      const detect = createYinDetector();
-      const track = createPitchTracker();
-      let lastDiagnosticAt = 0;
-      let lastCandidateAt = 0;
-      let lastCandidate: PitchReading | null = null;
       lastBufferAt.current = Date.now();
-      consume.current = createPitchFrameBuffer((frame, rate) => {
-        const pitch = detect(frame, rate);
-        const midi = pitch ? frequencyToMidi(pitch.frequency) : null;
-        const candidate = pitch && midi !== null ? { ...pitch, midi } : null;
-        const confirmed = track(candidate);
-        setReading(confirmed);
-        const uncertain = candidate !== null && candidate.midi !== confirmed?.midi;
-        const strongCandidate = uncertain && candidate.confidence >= STRONG_PITCH_CONFIDENCE;
-        setProvisional(strongCandidate ? candidate : null);
-        if (__DEV__ && candidate) {
-          lastCandidate = candidate;
-          lastCandidateAt = lastBufferAt.current;
-        }
-        if (__DEV__ && lastBufferAt.current - lastDiagnosticAt >= 200) {
-          lastDiagnosticAt = lastBufferAt.current;
-          let energy = 0;
-          for (const sample of frame) energy += sample * sample;
-          const rms = Math.sqrt(energy / frame.length);
-          setSignal({
-            rate,
-            level: 20 * Math.log10(rms),
-            candidate: lastBufferAt.current - lastCandidateAt < 400 ? lastCandidate : null,
-          });
-        }
-        return strongCandidate;
-      });
+      if (mode === 'polyphonic') {
+        const detect = createPolyphonicDetector();
+        const track = createPolyphonicTracker();
+        let published: readonly PitchReading[] = EMPTY_POLYPHONIC_READINGS;
+        let lastTimingAt = 0;
+        let processed = 0;
+        let totalMs = 0;
+        let peakMs = 0;
+
+        consume.current = createSpectralFrameBuffer((frame, rate) => {
+          const started = __DEV__ ? performance.now() : 0;
+          const readings = track(detect(frame, rate));
+          if (__DEV__) {
+            const elapsed = performance.now() - started;
+            processed++;
+            totalMs += elapsed;
+            peakMs = Math.max(peakMs, elapsed);
+            if (lastBufferAt.current - lastTimingAt >= 500) {
+              lastTimingAt = lastBufferAt.current;
+              setPolyphonicTiming({ average: totalMs / processed, peak: peakMs });
+            }
+          }
+          if (readings !== published) {
+            published = readings;
+            setPolyphonicReadings(readings);
+          }
+        });
+      } else {
+        const detect = createYinDetector();
+        const track = createPitchTracker();
+        let lastDiagnosticAt = 0;
+        let lastCandidateAt = 0;
+        let lastCandidate: PitchReading | null = null;
+        consume.current = createPitchFrameBuffer((frame, rate) => {
+          const pitch = detect(frame, rate);
+          const midi = pitch ? frequencyToMidi(pitch.frequency) : null;
+          const candidate = pitch && midi !== null ? { ...pitch, midi } : null;
+          const confirmed = track(candidate);
+          setReading(confirmed);
+          const uncertain = candidate !== null && candidate.midi !== confirmed?.midi;
+          const strongCandidate = uncertain && candidate.confidence >= STRONG_PITCH_CONFIDENCE;
+          setProvisional(strongCandidate ? candidate : null);
+          if (__DEV__ && candidate) {
+            lastCandidate = candidate;
+            lastCandidateAt = lastBufferAt.current;
+          }
+          if (__DEV__ && lastBufferAt.current - lastDiagnosticAt >= 200) {
+            lastDiagnosticAt = lastBufferAt.current;
+            let energy = 0;
+            for (const sample of frame) energy += sample * sample;
+            const rms = Math.sqrt(energy / frame.length);
+            setSignal({
+              rate,
+              level: 20 * Math.log10(rms),
+              candidate: lastBufferAt.current - lastCandidateAt < 400 ? lastCandidate : null,
+            });
+          }
+          return strongCandidate;
+        });
+      }
       current.phase = 'listening';
       setMessage(null);
       setPhase('listening');
@@ -198,7 +235,7 @@ export function useLivePitch() {
         if (mounted.current) setPhase('idle');
       }
     }
-  }, [stream]);
+  }, [mode, stream]);
 
   useEffect(() => {
     if (phase !== 'listening') return;
@@ -230,7 +267,11 @@ export function useLivePitch() {
   }
 
   return {
-    available: !!stream, phase, reading, provisional, message, needsSettings, signal,
+    available: !!stream, phase, mode, reading, provisional, polyphonicReadings, polyphonicTiming,
+    message, needsSettings, signal,
+    selectMode: (next: DetectionMode) => {
+      if (!session.current) setMode(next);
+    },
     start: () => start(false), stop: () => stop(), openSettings,
   };
 }

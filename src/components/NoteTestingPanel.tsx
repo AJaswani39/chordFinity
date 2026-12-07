@@ -6,7 +6,6 @@ import {
   MIN_PIANO_MIDI,
   midiToNote,
   type PianoNote,
-  type Spelling,
 } from '../music/notes';
 import { NOTE_PRESETS } from '../music/presets';
 
@@ -31,18 +30,11 @@ function PanelButton({ label, onPress, disabled = false }: {
 
 export function NoteTestingPanel({ notes, onChange, disabled = false }: NoteTestingPanelProps) {
   const [midi, setMidi] = useState(60);
-  const [spelling, setSpelling] = useState<Spelling>('sharp');
 
   function stepNote(delta: number) {
     const next = midi + delta;
     setMidi(next);
-    onChange([midiToNote(next, spelling)]);
-  }
-
-  function toggleSpelling() {
-    const next = spelling === 'sharp' ? 'flat' : 'sharp';
-    setSpelling(next);
-    onChange(notes.map((note) => midiToNote(note.midi, next)));
+    onChange([midiToNote(next)]);
   }
 
   return (
@@ -54,7 +46,6 @@ export function NoteTestingPanel({ notes, onChange, disabled = false }: NoteTest
       <View style={styles.buttons}>
         <PanelButton label="Previous note" onPress={() => stepNote(-1)} disabled={disabled || midi === MIN_PIANO_MIDI} />
         <PanelButton label="Next note" onPress={() => stepNote(1)} disabled={disabled || midi === MAX_PIANO_MIDI} />
-        <PanelButton label={spelling === 'sharp' ? 'Prefer sharps ♯' : 'Prefer flats ♭'} onPress={toggleSpelling} disabled={disabled} />
         <PanelButton label="Clear notes" onPress={() => onChange([])} disabled={disabled || !notes.length} />
       </View>
       <Text accessibilityRole="header" style={styles.heading}>Presets</Text>
