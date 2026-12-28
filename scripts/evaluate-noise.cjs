@@ -9,9 +9,13 @@ const { fixture } = require('../tests/noise-fixtures.cjs');
 const temporary = mkdtempSync(join(tmpdir(), 'chordfinity-noise-'));
 const baseline = process.env.NOISE_BASELINE || 'HEAD';
 try {
-  for (const file of ['audio/pitch.ts', 'audio/polyphonic.ts', 'audio/spectrum.ts', 'music/notes.ts']) {
+  for (const file of ['audio/pitch.ts', 'audio/polyphonic.ts', 'audio/spectrum.ts', 'audio/noise.ts', 'audio/diagnostics.ts', 'music/notes.ts']) {
     mkdirSync(join(temporary, file, '..'), { recursive: true });
-    writeFileSync(join(temporary, file), execFileSync('git', ['show', `${baseline}:src/${file}`]));
+    try {
+      writeFileSync(join(temporary, file), execFileSync('git', ['show', `${baseline}:src/${file}`], { stdio: 'pipe' }));
+    } catch (error) {
+      if (!['audio/noise.ts', 'audio/diagnostics.ts'].includes(file)) throw error;
+    }
   }
   const versions = {
     baseline: [require(join(temporary, 'audio/pitch.ts')), require(join(temporary, 'audio/polyphonic.ts'))],

@@ -5,6 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLivePitch } from './src/audio/useLivePitch';
 import { GrandStaff, type StaffNote } from './src/components/GrandStaff';
+import { DetectionDiagnosticsPanel } from './src/components/DetectionDiagnosticsPanel';
 import { NoteTestingPanel } from './src/components/NoteTestingPanel';
 import { midiToNote, type Spelling } from './src/music/notes';
 
@@ -22,8 +23,8 @@ export default function App() {
   const spelling = spellingOverride ?? 'sharp';
   const microphone = useLivePitch();
   const {
-    available, phase, mode, reading, polyphonicReadings, polyphonicTiming,
-    message, needsSettings, signal,
+    available, phase, mode, reading, polyphonicReadings,
+    message, needsSettings,
   } = microphone;
   const isLive = phase === 'listening';
   const isPolyphonic = mode === 'polyphonic';
@@ -133,11 +134,7 @@ export default function App() {
                     ))}
                   </View>
                 )}
-                {__DEV__ && polyphonicTiming && (
-                  <Text style={styles.secondary}>
-                    Processing · {polyphonicTiming.average.toFixed(1)} ms avg · {polyphonicTiming.peak.toFixed(1)} ms peak
-                  </Text>
-                )}
+
               </View>
             ) : (
               <View style={styles.notePanel}>
@@ -150,15 +147,16 @@ export default function App() {
                   Confidence · {displayedReading ? `${Math.round(displayedReading.confidence * 100)}%` : '—'}
                 </Text>
                 {isLive && !displayedReading && <Text style={styles.secondary}>Waiting for a clear note</Text>}
-                {__DEV__ && isLive && (
-                  <Text style={styles.secondary}>
-                    {signal
-                      ? `Mic input · ${Number.isFinite(signal.level) ? `${Math.round(signal.level)} dBFS` : 'Silent'} · ${signal.rate} Hz sample rate · ${signal.candidate ? `Recent pitch candidate ${signal.candidate.frequency.toFixed(1)} Hz` : 'No pitch candidate'}`
-                      : 'Waiting for microphone samples'}
-                  </Text>
-                )}
+
               </View>
             )}
+
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: microphone.showDiagnostics }}
+              onPress={microphone.toggleDiagnostics} style={styles.button}>
+              <Text style={styles.buttonText}>{microphone.showDiagnostics ? 'Hide diagnostics' : 'Show diagnostics'}</Text>
+            </Pressable>
+            {microphone.showDiagnostics && <DetectionDiagnosticsPanel data={microphone.diagnostics}
+              listening={isLive} onRecalibrate={microphone.recalibrate} />}
 
             {message && <Text accessibilityLiveRegion="polite" style={styles.secondary}>{message}</Text>}
             {needsSettings && (

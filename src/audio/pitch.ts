@@ -1,3 +1,5 @@
+import { tonalCoverage, type DetectionDiagnostics } from './diagnostics.ts';
+import { frequencyToMidi } from '../music/notes.ts';
 import { createNoiseGate, periodicAgreement, SENSITIVITY, type MicrophoneSensitivity } from './noise.ts';
 
 export type Pitch = { frequency: number; confidence: number };
@@ -16,11 +18,11 @@ const HOP_MS = 40;
 const ATTACK_HOP_MS = 18;
 const RELEASE_FRAMES = 3;
 
-export function createYinDetector(sensitivity: MicrophoneSensitivity = 'normal'): PitchDetector {
+export function createYinDetector(sensitivity: MicrophoneSensitivity = 'normal', diagnostics?: DetectionDiagnostics): PitchDetector {
   let filtered = new Float32Array(0);
   let differences = new Float64Array(0);
 
-  const gate = createNoiseGate(sensitivity);
+  const gate = createNoiseGate(sensitivity, diagnostics);
   const detect: PitchDetector = (samples, sampleRate) => {
     if (sampleRate < 2 * MAX_FREQUENCY || samples.length < sampleRate * 0.035) return null;
     if (filtered.length !== samples.length) filtered = new Float32Array(samples.length);
@@ -98,8 +100,19 @@ export function createYinDetector(sensitivity: MicrophoneSensitivity = 'normal')
   return (samples, rate) => {
     const state = gate.inspect(samples, rate);
     const pitch = state.allowed ? detect(samples, rate) : null;
-    const accepted = pitch && pitch.confidence >= 0.74 &&
-      periodicAgreement(samples, rate, pitch.frequency) >= 0.65 ? pitch : null;
+    const agreement = pitch ? periodicAgreement(samples, rate, pitch.frequency) : 0;
+    const coverage = pitch ? tonalCoverage(samples, rate, pitch.frequency) : 0;
+    const threshold = 0.74 + Math.max(0, (12 - state.snrDb) / 12) * 0.06;
+    const reason = !state.allowed ? state.reason : !pitch ? 'No periodic pitch' :
+      pitch.confidence < threshold ? 'Low pitch confidence' : agreement < 0.65 ? 'Inconsistent periods' :
+      coverage < 0.12 ? 'Localized or changing tone' : 'Detector accepted';
+    const accepted = reason === 'Detector accepted' ? pitch : null;
+    if (diagnostics) {
+      diagnostics.gateReason = reason;
+      if (pitch) diagnostics.candidates.push({ midi: frequencyToMidi(pitch.frequency) ?? -1,
+        frequency: pitch.frequency, confidence: pitch.confidence, threshold,
+        harmonicSupport: null, periodicity: agreement, coverage, accepted: !!accepted, reason });
+    }
     gate.observe(state.rms, !!accepted, (previousLength ? 40 : samples.length / rate * 1000));
     previousLength = samples.length;
     return accepted;

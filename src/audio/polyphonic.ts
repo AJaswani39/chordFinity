@@ -1,3 +1,4 @@
+import { adaptiveConfidence, spectralFlatness, tonalCoverage, type DetectionDiagnostics } from './diagnostics.ts';
 import { createNoiseGate, type MicrophoneSensitivity } from './noise.ts';
 import { frequencyToMidi, MAX_PIANO_MIDI, midiToFrequency, MIN_PIANO_MIDI } from '../music/notes.ts';
 import type { PitchReading } from './pitch';
@@ -35,7 +36,7 @@ const OVERTONE_RATIOS = [0.62, 0.40, 0.27, 0.20, 0.15, 0.12, 0.10, 0.08, 0.07, 0
 const HARMONIC_COUNT = OVERTONE_RATIOS.length;
 const HARMONIC_WEIGHTS = OVERTONE_RATIOS.map((_, index) => 0.9 / Math.sqrt(index + 2));
 
-export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}) {
+export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}, diagnostics?: DetectionDiagnostics) {
   const config = { ...DEFAULT_POLYPHONIC_CONFIG, ...options };
   const spectrum = createSpectrum(SPECTRAL_WINDOW);
   const peakFrequencies = new Float32Array(SPECTRAL_WINDOW);
@@ -50,7 +51,9 @@ export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}
     confidence: 0,
   }));
 
-  const gate = createNoiseGate(config.sensitivity);
+  const gate = createNoiseGate(config.sensitivity, diagnostics);
+  let snrDb = 0;
+  let flatness = 0;
   const detect = (samples: Float32Array, sampleRate: number): readonly PitchReading[] => {
     readings.length = 0;
     if (samples.length !== SPECTRAL_WINDOW || !Number.isFinite(sampleRate) || sampleRate <= 0) {
@@ -68,6 +71,9 @@ export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}
     }
 
     const magnitudes = spectrum(samples);
+    const measuredFlatness = spectralFlatness(magnitudes);
+    flatness = measuredFlatness ?? 0;
+    if (diagnostics) diagnostics.flatness = measuredFlatness;
     const binHz = sampleRate / (2 * SPECTRAL_WINDOW);
     const lowBin = Math.max(2, Math.floor(LOWEST_FREQUENCY * 0.9 / binHz));
     const highBin = Math.min(magnitudes.length - 2, Math.floor(12000 / binHz));
@@ -80,7 +86,10 @@ export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}
     }
     const noiseCutoff = config.noiseFloorMultiplier * total / (highBin - lowBin + 1);
     const cutoff = Math.max(noiseCutoff, maximum * config.minPeakRatio);
-    if (maximum <= cutoff) return readings;
+    if (maximum <= cutoff || flatness > 0.5) {
+      if (diagnostics) diagnostics.gateReason = flatness > 0.5 ? 'Noise-like spectrum' : 'No peaks above spectral cutoff';
+      return readings;
+    }
 
     fundamentals.fill(-1);
     harmonicPeaks.fill(-1);
@@ -107,6 +116,7 @@ export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}
       peakCount++;
     }
 
+    if (diagnostics) diagnostics.peaks = peakCount;
     for (let key = 0; key < KEY_COUNT; key++) {
       const fundamental = fundamentals[key];
       if (fundamental < 0) continue;
@@ -161,7 +171,14 @@ export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}
         if (peak >= 0 && residual[peak] > cutoff) harmonics++;
       }
       // Harmonic support permits weaker chord voices; isolated peaks need stronger evidence.
-      if (note.confidence >= 0.65 && (harmonics > 0 || note.confidence >= 0.85)) readings.push(note);
+      const threshold = adaptiveConfidence(snrDb, flatness, harmonics, config.sensitivity);
+      const coverage = tonalCoverage(samples, sampleRate, note.frequency);
+      const reason = note.confidence < threshold ? 'Below adaptive note confidence' :
+        coverage < 0.12 ? 'Localized or changing tone' : 'Detector accepted';
+      const accepted = reason === 'Detector accepted';
+      if (diagnostics) diagnostics.candidates.push({ ...note, threshold,
+        harmonicSupport: harmonics, periodicity: null, coverage, accepted, reason });
+      if (accepted) readings.push(note);
       residual[fundamental] = 0;
       fundamentals[bestKey] = -1;
       const base = bestKey * HARMONIC_COUNT;
@@ -176,8 +193,12 @@ export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}
   };
   return (samples: Float32Array, rate: number): readonly PitchReading[] => {
     const state = gate.inspect(samples, rate);
+    snrDb = state.snrDb;
     readings.length = 0;
     const result = state.allowed ? detect(samples, rate) : readings;
+    if (diagnostics && state.allowed && result.length === 0 && diagnostics.gateReason === 'Gate open') {
+      diagnostics.gateReason = diagnostics.candidates.length ? 'All ranked candidates rejected' : 'No eligible spectral peaks';
+    }
     gate.observe(state.rms, result.length > 0, SPECTRAL_HOP / rate * 1000);
     return result;
   };

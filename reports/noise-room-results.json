@@ -1,0 +1,1282 @@
+{
+  "baseline": "2c6aa48",
+  "rate": 48000,
+  "secondsPerTrial": 1.5,
+  "seeds": 5,
+  "rows": [
+    {
+      "version": "baseline",
+      "mode": "mono",
+      "fixture": "silence",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.231,
+      "p95ProcessingMs": 1.316
+    },
+    {
+      "version": "baseline",
+      "mode": "mono",
+      "fixture": "keyboard typing proxy",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.395,
+      "p95ProcessingMs": 1.411
+    },
+    {
+      "version": "baseline",
+      "mode": "mono",
+      "fixture": "finger tapping proxy",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.119,
+      "p95ProcessingMs": 0.572
+    },
+    {
+      "version": "baseline",
+      "mode": "mono",
+      "fixture": "conversation proxy",
+      "rejectionReasons": {},
+      "frames": 164,
+      "falseFrames": 89,
+      "wrongNotes": 89,
+      "falsePositivePercent": 54.27,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.261,
+      "p95ProcessingMs": 1.147
+    },
+    {
+      "version": "baseline",
+      "mode": "mono",
+      "fixture": "quiet humming",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 150,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "averageProcessingMs": 0.132,
+      "p95ProcessingMs": 0.233
+    },
+    {
+      "version": "baseline",
+      "mode": "mono",
+      "fixture": "pianissimo piano proxy",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 150,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "averageProcessingMs": 0.109,
+      "p95ProcessingMs": 0.13
+    },
+    {
+      "version": "baseline",
+      "mode": "poly",
+      "fixture": "silence",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.059,
+      "p95ProcessingMs": 0.099
+    },
+    {
+      "version": "baseline",
+      "mode": "poly",
+      "fixture": "keyboard typing proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.318,
+      "p95ProcessingMs": 1.457
+    },
+    {
+      "version": "baseline",
+      "mode": "poly",
+      "fixture": "finger tapping proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.406,
+      "p95ProcessingMs": 2.613
+    },
+    {
+      "version": "baseline",
+      "mode": "poly",
+      "fixture": "conversation proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 61,
+      "wrongNotes": 61,
+      "falsePositivePercent": 43.57,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 1.171,
+      "p95ProcessingMs": 4.28
+    },
+    {
+      "version": "baseline",
+      "mode": "poly",
+      "fixture": "quiet humming",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 140,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.028,
+      "p95ProcessingMs": 4.372
+    },
+    {
+      "version": "baseline",
+      "mode": "poly",
+      "fixture": "pianissimo piano proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 140,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 2.977,
+      "p95ProcessingMs": 4.048
+    },
+    {
+      "version": "baseline",
+      "mode": "poly",
+      "fixture": "sustained chord proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 420,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.077,
+      "p95ProcessingMs": 5.051
+    },
+    {
+      "version": "baseline",
+      "mode": "poly",
+      "fixture": "pedal resonance proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 420,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.071,
+      "p95ProcessingMs": 4.005
+    },
+    {
+      "version": "current",
+      "mode": "mono",
+      "fixture": "silence",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.292,
+      "p95ProcessingMs": 1.531
+    },
+    {
+      "version": "current",
+      "mode": "mono",
+      "fixture": "keyboard typing proxy",
+      "rejectionReasons": {
+        "Inconsistent periods": 43
+      },
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.807,
+      "p95ProcessingMs": 3.17
+    },
+    {
+      "version": "current",
+      "mode": "mono",
+      "fixture": "finger tapping proxy",
+      "rejectionReasons": {
+        "Localized or changing tone": 15,
+        "Inconsistent periods": 28
+      },
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.286,
+      "p95ProcessingMs": 1.673
+    },
+    {
+      "version": "current",
+      "mode": "mono",
+      "fixture": "conversation proxy",
+      "rejectionReasons": {
+        "Localized or changing tone": 34,
+        "Inconsistent periods": 2
+      },
+      "frames": 161,
+      "falseFrames": 59,
+      "wrongNotes": 59,
+      "falsePositivePercent": 36.65,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.575,
+      "p95ProcessingMs": 0.924
+    },
+    {
+      "version": "current",
+      "mode": "mono",
+      "fixture": "quiet humming",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 150,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "averageProcessingMs": 0.403,
+      "p95ProcessingMs": 0.629
+    },
+    {
+      "version": "current",
+      "mode": "mono",
+      "fixture": "pianissimo piano proxy",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 150,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "averageProcessingMs": 0.442,
+      "p95ProcessingMs": 0.655
+    },
+    {
+      "version": "current",
+      "mode": "poly",
+      "fixture": "silence",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.296,
+      "p95ProcessingMs": 0.982
+    },
+    {
+      "version": "current",
+      "mode": "poly",
+      "fixture": "keyboard typing proxy",
+      "rejectionReasons": {
+        "Below adaptive note confidence": 85
+      },
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 1.072,
+      "p95ProcessingMs": 4.749
+    },
+    {
+      "version": "current",
+      "mode": "poly",
+      "fixture": "finger tapping proxy",
+      "rejectionReasons": {
+        "Below adaptive note confidence": 60
+      },
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.912,
+      "p95ProcessingMs": 3.127
+    },
+    {
+      "version": "current",
+      "mode": "poly",
+      "fixture": "conversation proxy",
+      "rejectionReasons": {
+        "Localized or changing tone": 40,
+        "Below adaptive note confidence": 80
+      },
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 1.013,
+      "p95ProcessingMs": 4.078
+    },
+    {
+      "version": "current",
+      "mode": "poly",
+      "fixture": "quiet humming",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 140,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.375,
+      "p95ProcessingMs": 4.516
+    },
+    {
+      "version": "current",
+      "mode": "poly",
+      "fixture": "pianissimo piano proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 140,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.102,
+      "p95ProcessingMs": 3.778
+    },
+    {
+      "version": "current",
+      "mode": "poly",
+      "fixture": "sustained chord proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 420,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.388,
+      "p95ProcessingMs": 4.892
+    },
+    {
+      "version": "current",
+      "mode": "poly",
+      "fixture": "pedal resonance proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 420,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.305,
+      "p95ProcessingMs": 4.431
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "mono",
+      "fixture": "silence",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.329,
+      "p95ProcessingMs": 1.66
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "mono",
+      "fixture": "keyboard typing proxy",
+      "rejectionReasons": {
+        "Inconsistent periods": 43
+      },
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.855,
+      "p95ProcessingMs": 2.891
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "mono",
+      "fixture": "finger tapping proxy",
+      "rejectionReasons": {
+        "Localized or changing tone": 15,
+        "Inconsistent periods": 28
+      },
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.325,
+      "p95ProcessingMs": 1.719
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "mono",
+      "fixture": "conversation proxy",
+      "rejectionReasons": {
+        "Localized or changing tone": 34,
+        "Inconsistent periods": 2
+      },
+      "frames": 161,
+      "falseFrames": 59,
+      "wrongNotes": 59,
+      "falsePositivePercent": 36.65,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.604,
+      "p95ProcessingMs": 1.234
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "mono",
+      "fixture": "quiet humming",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 150,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "averageProcessingMs": 0.428,
+      "p95ProcessingMs": 0.661
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "mono",
+      "fixture": "pianissimo piano proxy",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 150,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "averageProcessingMs": 0.435,
+      "p95ProcessingMs": 0.612
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "poly",
+      "fixture": "silence",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.19,
+      "p95ProcessingMs": 0.288
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "poly",
+      "fixture": "keyboard typing proxy",
+      "rejectionReasons": {
+        "Below adaptive note confidence": 85
+      },
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 1.086,
+      "p95ProcessingMs": 5.249
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "poly",
+      "fixture": "finger tapping proxy",
+      "rejectionReasons": {
+        "Below adaptive note confidence": 60
+      },
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 1,
+      "p95ProcessingMs": 3.59
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "poly",
+      "fixture": "conversation proxy",
+      "rejectionReasons": {
+        "Localized or changing tone": 40,
+        "Below adaptive note confidence": 80
+      },
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.991,
+      "p95ProcessingMs": 4.13
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "poly",
+      "fixture": "quiet humming",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 140,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.5,
+      "p95ProcessingMs": 4.902
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "poly",
+      "fixture": "pianissimo piano proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 140,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.088,
+      "p95ProcessingMs": 3.807
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "poly",
+      "fixture": "sustained chord proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 420,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.661,
+      "p95ProcessingMs": 5.821
+    },
+    {
+      "version": "without-adaptive-thresholds",
+      "mode": "poly",
+      "fixture": "pedal resonance proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 420,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.171,
+      "p95ProcessingMs": 4.477
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "mono",
+      "fixture": "silence",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.284,
+      "p95ProcessingMs": 1.376
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "mono",
+      "fixture": "keyboard typing proxy",
+      "rejectionReasons": {
+        "Inconsistent periods": 43
+      },
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.858,
+      "p95ProcessingMs": 3.015
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "mono",
+      "fixture": "finger tapping proxy",
+      "rejectionReasons": {
+        "Inconsistent periods": 28
+      },
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.286,
+      "p95ProcessingMs": 1.674
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "mono",
+      "fixture": "conversation proxy",
+      "rejectionReasons": {
+        "Inconsistent periods": 2
+      },
+      "frames": 164,
+      "falseFrames": 89,
+      "wrongNotes": 89,
+      "falsePositivePercent": 54.27,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.494,
+      "p95ProcessingMs": 0.869
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "mono",
+      "fixture": "quiet humming",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 150,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "averageProcessingMs": 0.393,
+      "p95ProcessingMs": 0.513
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "mono",
+      "fixture": "pianissimo piano proxy",
+      "rejectionReasons": {},
+      "frames": 150,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 150,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        58,
+        58,
+        58,
+        58,
+        58
+      ],
+      "averageProcessingMs": 0.41,
+      "p95ProcessingMs": 0.563
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "poly",
+      "fixture": "silence",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.172,
+      "p95ProcessingMs": 0.199
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "poly",
+      "fixture": "keyboard typing proxy",
+      "rejectionReasons": {
+        "Below adaptive note confidence": 85
+      },
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 1.034,
+      "p95ProcessingMs": 4.893
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "poly",
+      "fixture": "finger tapping proxy",
+      "rejectionReasons": {
+        "Below adaptive note confidence": 60
+      },
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 0.959,
+      "p95ProcessingMs": 3.638
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "poly",
+      "fixture": "conversation proxy",
+      "rejectionReasons": {
+        "Below adaptive note confidence": 92
+      },
+      "frames": 140,
+      "falseFrames": 61,
+      "wrongNotes": 61,
+      "falsePositivePercent": 43.57,
+      "expectedNotes": 0,
+      "missingNotes": 0,
+      "missedNotePercent": null,
+      "firstConfirmedMs": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "averageProcessingMs": 1.298,
+      "p95ProcessingMs": 4.594
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "poly",
+      "fixture": "quiet humming",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 140,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.535,
+      "p95ProcessingMs": 5.243
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "poly",
+      "fixture": "pianissimo piano proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 140,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.089,
+      "p95ProcessingMs": 4.544
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "poly",
+      "fixture": "sustained chord proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 420,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.343,
+      "p95ProcessingMs": 4.873
+    },
+    {
+      "version": "without-temporal-coverage",
+      "mode": "poly",
+      "fixture": "pedal resonance proxy",
+      "rejectionReasons": {},
+      "frames": 140,
+      "falseFrames": 0,
+      "wrongNotes": 0,
+      "falsePositivePercent": 0,
+      "expectedNotes": 420,
+      "missingNotes": 0,
+      "missedNotePercent": 0,
+      "firstConfirmedMs": [
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334,
+        213.33333333333334
+      ],
+      "averageProcessingMs": 3.498,
+      "p95ProcessingMs": 4.59
+    }
+  ]
+}

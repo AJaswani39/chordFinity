@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import type { MicrophoneSensitivity } from './noise';
+import { createDetectionDiagnostics, spectralFlatness, type DiagnosticSnapshot } from './diagnostics';
+import { createSpectrum } from './spectrum';
 import { frequencyToMidi } from '../music/notes';
 import { createPcmWorkQueue, decodePcm16 } from './pcm';
 import {
@@ -26,15 +28,18 @@ type Session = {
 };
 
 export function useLivePitch() {
+  const [diagnostics, setDiagnostics] = useState<DiagnosticSnapshot | null>(null);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const diagnosticsVisible = useRef(false);
+  const recalibration = useRef(0);
+  const queueDelay = useRef(0);
   const [phase, setPhase] = useState<Phase>('idle');
   const [sensitivity, setSensitivity] = useState<MicrophoneSensitivity>('normal');
   const [mode, setMode] = useState<DetectionMode>('monophonic');
   const [reading, setReading] = useState<PitchReading | null>(null);
   const [polyphonicReadings, setPolyphonicReadings] = useState(EMPTY_POLYPHONIC_READINGS);
-  const [polyphonicTiming, setPolyphonicTiming] = useState<{ average: number; peak: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [needsSettings, setNeedsSettings] = useState(false);
-  const [signal, setSignal] = useState<{ rate: number; level: number; candidate: PitchReading | null } | null>(null);
   const session = useRef<Session | null>(null);
   const mounted = useRef(false);
   const lastBufferAt = useRef(0);
@@ -57,8 +62,10 @@ export function useLivePitch() {
       }
       current.receivedPcm = true;
       lastBufferAt.current = Date.now();
+      const queuedAt = performance.now();
       pcmWork.enqueue((dropped) => {
         if (session.current !== current || current.cancelled) return;
+        queueDelay.current = performance.now() - queuedAt;
         const samples = decodePcm16(data);
         if (samples) process(samples, sampleRate, channels, dropped);
       });
@@ -73,8 +80,7 @@ export function useLivePitch() {
     consume.current = null;
     setReading(null);
     setPolyphonicReadings(EMPTY_POLYPHONIC_READINGS);
-    setPolyphonicTiming(null);
-    setSignal(null);
+    setDiagnostics(null);
     setPhase('stopping');
     // An outstanding permission/start request performs its own cleanup when it settles.
     if (current.phase !== 'listening' || stopTimer.current !== undefined) return;
@@ -163,82 +169,83 @@ export function useLivePitch() {
       }
 
       lastBufferAt.current = Date.now();
+      const telemetry = createDetectionDiagnostics();
+      let lastDiagnosticAt = -Infinity;
+      let processed = 0, totalMs = 0, peakMs = 0;
+      // Only used for mono or gate-closed diagnostics; poly reuses its existing FFT.
+      let diagnosticSpectrum: ReturnType<typeof createSpectrum> | null = null;
+      const publish = (frame: Float32Array, rate: number, started: number, displayed: readonly PitchReading[]) => {
+        const now = performance.now();
+        const due = diagnosticsVisible.current && now - lastDiagnosticAt >= 200;
+        const flatnessWindowMs = (telemetry.flatness === null ? 1024 : frame.length) / rate * 1000;
+        if (due && telemetry.flatness === null) {
+          diagnosticSpectrum ??= createSpectrum(1024);
+          telemetry.flatness = spectralFlatness(diagnosticSpectrum(frame.subarray(frame.length - 1024)));
+        }
+        const elapsed = performance.now() - started;
+        processed++;
+        totalMs += elapsed;
+        peakMs = Math.max(peakMs, elapsed);
+        if (due) {
+          lastDiagnosticAt = now;
+          setDiagnostics({ ...telemetry, candidates: telemetry.candidates.map(c => ({ ...c })),
+            processingMs: elapsed, averageMs: totalMs / processed, peakMs,
+            queueMs: queueDelay.current, frameMs: frame.length / rate * 1000, flatnessWindowMs,
+            displayed: displayed.map(n => n.midi) });
+        }
+      };
+      let epoch = recalibration.current;
+      let previousRate = 0;
       if (mode === 'polyphonic') {
-        let detect = createPolyphonicDetector({ sensitivity });
+        let detect = createPolyphonicDetector({ sensitivity }, telemetry);
         let track = createPolyphonicTracker();
         let published: readonly PitchReading[] = EMPTY_POLYPHONIC_READINGS;
-        let lastTimingAt = 0;
-        let processed = 0;
-        let totalMs = 0;
-        let peakMs = 0;
-
         const process = createSpectralFrameBuffer((frame, rate) => {
-          const started = __DEV__ ? performance.now() : 0;
+          const started = performance.now();
           const readings = track(detect(frame, rate));
-          if (__DEV__) {
-            const elapsed = performance.now() - started;
-            processed++;
-            totalMs += elapsed;
-            peakMs = Math.max(peakMs, elapsed);
-            if (lastBufferAt.current - lastTimingAt >= 500) {
-              lastTimingAt = lastBufferAt.current;
-              setPolyphonicTiming({ average: totalMs / processed, peak: peakMs });
-            }
-          }
           if (readings !== published) {
             published = readings;
             setPolyphonicReadings(readings);
           }
+          publish(frame, rate, started, readings);
         });
-        let previousRate = 0;
         consume.current = (samples, rate, channels, discontinuity) => {
-          if (discontinuity || (previousRate && previousRate !== rate)) {
-            detect = createPolyphonicDetector({ sensitivity });
+          const reset = !!discontinuity || !!(previousRate && previousRate !== rate) || epoch !== recalibration.current;
+          if (reset) {
+            detect = createPolyphonicDetector({ sensitivity }, telemetry);
             track = createPolyphonicTracker();
+            published = EMPTY_POLYPHONIC_READINGS;
+            setPolyphonicReadings(EMPTY_POLYPHONIC_READINGS);
+            setDiagnostics(null);
           }
+          epoch = recalibration.current;
           previousRate = rate;
-          process(samples, rate, channels, discontinuity);
+          process(samples, rate, channels, reset);
         };
       } else {
-        let detect = createYinDetector(sensitivity);
+        let detect = createYinDetector(sensitivity, telemetry);
         let track = createPitchTracker();
-        let lastDiagnosticAt = 0;
-        let lastCandidateAt = 0;
-        let lastCandidate: PitchReading | null = null;
         const process = createPitchFrameBuffer((frame, rate) => {
+          const started = performance.now();
           const pitch = detect(frame, rate);
           const midi = pitch ? frequencyToMidi(pitch.frequency) : null;
           const candidate = pitch && midi !== null ? { ...pitch, midi } : null;
           const confirmed = track(candidate);
           setReading(confirmed);
-          const uncertain = candidate !== null && candidate.midi !== confirmed?.midi;
-          const strongCandidate = uncertain && candidate.confidence >= STRONG_PITCH_CONFIDENCE;
-          if (__DEV__ && candidate) {
-            lastCandidate = candidate;
-            lastCandidateAt = lastBufferAt.current;
-          }
-          if (__DEV__ && lastBufferAt.current - lastDiagnosticAt >= 200) {
-            lastDiagnosticAt = lastBufferAt.current;
-            let energy = 0;
-            for (const sample of frame) energy += sample * sample;
-            const rms = Math.sqrt(energy / frame.length);
-            setSignal({
-              rate,
-              level: 20 * Math.log10(rms),
-              candidate: lastBufferAt.current - lastCandidateAt < 400 ? lastCandidate : null,
-            });
-          }
-          return strongCandidate;
+          publish(frame, rate, started, confirmed ? [confirmed] : []);
+          return candidate !== null && candidate.midi !== confirmed?.midi && candidate.confidence >= STRONG_PITCH_CONFIDENCE;
         });
-        let previousRate = 0;
         consume.current = (samples, rate, channels, discontinuity) => {
-          if (discontinuity || (previousRate && previousRate !== rate)) {
-            detect = createYinDetector(sensitivity);
+          const reset = !!discontinuity || !!(previousRate && previousRate !== rate) || epoch !== recalibration.current;
+          if (reset) {
+            detect = createYinDetector(sensitivity, telemetry);
             track = createPitchTracker();
-            lastCandidate = null;
+            setReading(null);
+            setDiagnostics(null);
           }
+          epoch = recalibration.current;
           previousRate = rate;
-          process(samples, rate, channels, discontinuity);
+          process(samples, rate, channels, reset);
         };
       }
       current.phase = 'listening';
@@ -285,8 +292,16 @@ export function useLivePitch() {
   }
 
   return {
-    available: !!stream, phase, mode, reading, polyphonicReadings, polyphonicTiming,
-    message, needsSettings, signal, sensitivity,
+    available: !!stream, phase, mode, reading, polyphonicReadings,
+    message, needsSettings, sensitivity, diagnostics, showDiagnostics,
+    toggleDiagnostics: () => {
+      diagnosticsVisible.current = !diagnosticsVisible.current;
+      setShowDiagnostics(diagnosticsVisible.current);
+    },
+    recalibrate: () => {
+      recalibration.current++;
+      setDiagnostics(null);
+    },
     selectSensitivity: (next: MicrophoneSensitivity) => {
       if (!session.current) setSensitivity(next);
     },

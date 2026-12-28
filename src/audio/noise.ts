@@ -1,3 +1,5 @@
+import { toDb, type DetectionDiagnostics } from './diagnostics.ts';
+
 export type MicrophoneSensitivity = 'low' | 'normal' | 'high';
 
 export const SENSITIVITY = {
@@ -7,10 +9,15 @@ export const SENSITIVITY = {
 } as const;
 
 // Runs on existing windows: no extra buffers, timers or look-ahead.
-export function createNoiseGate(sensitivity: MicrophoneSensitivity = 'normal') {
+export function createNoiseGate(sensitivity: MicrophoneSensitivity = 'normal', diagnostics?: DetectionDiagnostics) {
   const config = SENSITIVITY[sensitivity];
   let floor = config.floor / config.activate;
   let open = false;
+  let elapsed = 0;
+  let quietMs = 0;
+  let calibrated = false;
+  let eligible = false;
+  const roomLevels: number[] = [];
   return {
     inspect(samples: Float32Array, rate: number) {
       let mean = 0;
@@ -19,12 +26,14 @@ export function createNoiseGate(sensitivity: MicrophoneSensitivity = 'normal') {
       let energy = 0;
       let recentEnergy = 0;
       let peak = 0;
+      let clipped = 0;
       const recentStart = Math.max(0, samples.length - Math.ceil(rate * 0.02));
       for (let i = 0; i < samples.length; i++) {
         const value = samples[i] - mean;
         energy += value * value;
         if (i >= recentStart) recentEnergy += value * value;
         peak = Math.max(peak, Math.abs(value));
+        if (Math.abs(samples[i]) >= 0.99) clipped++;
       }
       const rms = Math.sqrt(energy / samples.length);
       const recent = Math.sqrt(recentEnergy / (samples.length - recentStart));
@@ -33,10 +42,41 @@ export function createNoiseGate(sensitivity: MicrophoneSensitivity = 'normal') {
       // A click has large crest factor or has already died in the recent window.
       const sustained = recent >= rms * 0.22 && peak <= rms * 12;
       const allowed = Number.isFinite(rms) && rms >= (open ? release : activation) && sustained;
-      return { rms, allowed, activation, release };
+      const reason = !Number.isFinite(rms) ? 'Invalid audio' :
+        rms < (open ? release : activation) ? 'Below RMS gate' : !sustained ? 'Short transient' : 'Gate open';
+      eligible = sustained && peak <= rms * 5 && clipped === 0;
+      if (diagnostics) {
+        diagnostics.rmsDb = toDb(rms);
+        diagnostics.floorDb = toDb(floor);
+        diagnostics.snrDb = toDb(rms) - toDb(floor);
+        diagnostics.activationDb = toDb(activation);
+        diagnostics.releaseDb = toDb(release);
+        diagnostics.clipping = clipped / samples.length;
+        diagnostics.gateReason = reason;
+        diagnostics.flatness = null;
+        diagnostics.peaks = 0;
+        diagnostics.candidates.length = 0;
+      }
+      return { rms, allowed, activation, release, floor, snrDb: toDb(rms) - toDb(floor), reason };
     },
     observe(rms: number, pitched: boolean, elapsedMs: number) {
       open = pitched;
+      elapsed += elapsedMs;
+      if (!calibrated && !pitched && eligible && Number.isFinite(rms)) {
+        quietMs += elapsedMs;
+        roomLevels.push(rms);
+        if (quietMs >= 600 && roomLevels.length >= 8) {
+          roomLevels.sort((a, b) => a - b);
+          // Lower quintile resists intermittent conversation and typing.
+          floor = Math.max(config.floor / config.activate, roomLevels[Math.floor(roomLevels.length * 0.2)]);
+          calibrated = true;
+          roomLevels.length = 0;
+        }
+      }
+      if (diagnostics) {
+        diagnostics.calibration = calibrated ? 'ready' : elapsed >= 2000 ? 'waiting for quiet' : 'collecting';
+        diagnostics.calibrationMs = Math.min(600, quietMs);
+      }
       // Never learn a sustained musical note as room noise. Limit attack contamination.
       if (!pitched && Number.isFinite(rms)) {
         const target = Math.max(config.floor / config.activate, rms);
@@ -48,6 +88,9 @@ export function createNoiseGate(sensitivity: MicrophoneSensitivity = 'normal') {
     reset() {
       floor = config.floor / config.activate;
       open = false;
+      elapsed = quietMs = 0;
+      calibrated = false;
+      roomLevels.length = 0;
     },
   };
 }
