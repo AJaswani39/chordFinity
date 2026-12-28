@@ -1,3 +1,5 @@
+import { recognizeChord } from '../music/chords';
+import { createLiveChordPipeline, type LiveChordDiagnostics } from './liveChord';
 import { requestRecordingPermissionsAsync, useAudioStream } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
@@ -14,7 +16,7 @@ import {
   STRONG_PITCH_CONFIDENCE,
   type PitchReading,
 } from './pitch';
-import { createPolyphonicDetector, createPolyphonicTracker, createSpectralFrameBuffer } from './polyphonic';
+import { createPolyphonicDetector, createPolyphonicTracker, createSpectralFrameBuffer, SPECTRAL_HOP } from './polyphonic';
 
 type Phase = 'idle' | 'permission' | 'starting' | 'listening' | 'stopping';
 type DetectionMode = 'monophonic' | 'polyphonic';
@@ -28,6 +30,7 @@ type Session = {
 };
 
 export function useLivePitch() {
+  const [chord, setChord] = useState(() => recognizeChord([]));
   const [diagnostics, setDiagnostics] = useState<DiagnosticSnapshot | null>(null);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const diagnosticsVisible = useRef(false);
@@ -78,6 +81,7 @@ export function useLivePitch() {
     current.cancelled = true;
     pcmWork.cancel();
     consume.current = null;
+    setChord(recognizeChord([]));
     setReading(null);
     setPolyphonicReadings(EMPTY_POLYPHONIC_READINGS);
     setDiagnostics(null);
@@ -171,6 +175,7 @@ export function useLivePitch() {
       lastBufferAt.current = Date.now();
       const telemetry = createDetectionDiagnostics();
       let lastDiagnosticAt = -Infinity;
+      let chordDiagnostic: LiveChordDiagnostics | null = null;
       let processed = 0, totalMs = 0, peakMs = 0;
       // Only used for mono or gate-closed diagnostics; poly reuses its existing FFT.
       let diagnosticSpectrum: ReturnType<typeof createSpectrum> | null = null;
@@ -188,12 +193,13 @@ export function useLivePitch() {
         peakMs = Math.max(peakMs, elapsed);
         if (due) {
           lastDiagnosticAt = now;
-          setDiagnostics({ ...telemetry, candidates: telemetry.candidates.map(c => ({ ...c })),
+          setDiagnostics({ ...telemetry, chord: chordDiagnostic, candidates: telemetry.candidates.map(c => ({ ...c })),
             processingMs: elapsed, averageMs: totalMs / processed, peakMs,
             queueMs: queueDelay.current, frameMs: frame.length / rate * 1000, flatnessWindowMs,
             displayed: displayed.map(n => n.midi) });
         }
       };
+      const chordPipeline = createLiveChordPipeline(setChord);
       let epoch = recalibration.current;
       let previousRate = 0;
       if (mode === 'polyphonic') {
@@ -203,6 +209,9 @@ export function useLivePitch() {
         const process = createSpectralFrameBuffer((frame, rate) => {
           const started = performance.now();
           const readings = track(detect(frame, rate));
+          const chordSnapshot = chordPipeline.update(readings, SPECTRAL_HOP / rate * 1000,
+            diagnosticsVisible.current && performance.now() - lastDiagnosticAt >= 200);
+          if (chordSnapshot) chordDiagnostic = chordSnapshot;
           if (readings !== published) {
             published = readings;
             setPolyphonicReadings(readings);
@@ -212,6 +221,8 @@ export function useLivePitch() {
         consume.current = (samples, rate, channels, discontinuity) => {
           const reset = !!discontinuity || !!(previousRate && previousRate !== rate) || epoch !== recalibration.current;
           if (reset) {
+            chordPipeline.reset();
+            chordDiagnostic = null;
             detect = createPolyphonicDetector({ sensitivity }, telemetry);
             track = createPolyphonicTracker();
             published = EMPTY_POLYPHONIC_READINGS;
@@ -232,12 +243,15 @@ export function useLivePitch() {
           const candidate = pitch && midi !== null ? { ...pitch, midi } : null;
           const confirmed = track(candidate);
           setReading(confirmed);
+          setChord(recognizeChord(confirmed ? [confirmed] : []));
           publish(frame, rate, started, confirmed ? [confirmed] : []);
           return candidate !== null && candidate.midi !== confirmed?.midi && candidate.confidence >= STRONG_PITCH_CONFIDENCE;
         });
         consume.current = (samples, rate, channels, discontinuity) => {
           const reset = !!discontinuity || !!(previousRate && previousRate !== rate) || epoch !== recalibration.current;
           if (reset) {
+            chordPipeline.reset();
+            chordDiagnostic = null;
             detect = createYinDetector(sensitivity, telemetry);
             track = createPitchTracker();
             setReading(null);
@@ -292,7 +306,7 @@ export function useLivePitch() {
   }
 
   return {
-    available: !!stream, phase, mode, reading, polyphonicReadings,
+    available: !!stream, phase, mode, reading, polyphonicReadings, chord,
     message, needsSettings, sensitivity, diagnostics, showDiagnostics,
     toggleDiagnostics: () => {
       diagnosticsVisible.current = !diagnosticsVisible.current;

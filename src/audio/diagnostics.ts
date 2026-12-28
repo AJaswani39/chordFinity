@@ -1,3 +1,4 @@
+import type { LiveChordDiagnostics } from './liveChord';
 export type CandidateDecision = {
   midi: number;
   frequency: number;
@@ -26,6 +27,7 @@ export type DetectionDiagnostics = {
   candidates: CandidateDecision[];
 };
 export type DiagnosticSnapshot = DetectionDiagnostics & {
+  chord?: LiveChordDiagnostics | null;
   processingMs: number;
   averageMs: number;
   peakMs: number;

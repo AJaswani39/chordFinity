@@ -15,12 +15,12 @@ Scan the QR code in Expo Go on your Android phone. Live microphone capture is un
 
 ## Detect notes
 
-1. Pick **Monophonic** for a single piano note or humming. Pick **Polyphonic** for two to six piano notes played together.
-2. Tap **Start Listening**, grant microphone access when prompted, and play. Confirmed notes appear on the grand staff.
+1. Pick **Monophonic** for a single piano note or humming. Pick **Polyphonic** for two to seven piano notes played together.
+2. Tap **Start Listening**, grant microphone access when prompted, and play. Confirmed notes appear on the grand staff. In Polyphonic mode, **Chord Name:** appears in the Detected notes panel, including dominant, major and minor 9th, 11th and 13th chords.
 3. Use **Prefer sharps / Prefer flats** above the staff to change how the notes are written. For example, C♯ becomes D♭ at the same pitch.
 4. Tap **Stop Listening** to release the microphone. Stop first when switching detection modes.
 
-The development-only **Simulated notes** panel includes individual notes and keyboard presets you can try without the microphone. The chord presets are labeled for testing. Automatic chord naming is outside the current v0.4 scope.
+The development-only **Simulated notes** panel includes individual notes and keyboard presets you can try without the microphone. The chord presets are labeled for testing. v0.5 recognizes chords locally above the staff, including inversions and alternative interpretations. See CHORD_RECOGNITION.md for validation and limitations.
 
 ## Development
 

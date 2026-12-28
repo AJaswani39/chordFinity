@@ -1,0 +1,15 @@
+{
+  "fixtureType": "symbolic MIDI; not audio or real-device accuracy",
+  "total": 2688,
+  "primaryCorrect": 1968,
+  "includedCorrect": 2688,
+  "primaryPercent": 73.21428571428571,
+  "includedPercent": 100,
+  "benchmark": {
+    "iterations": 10000,
+    "averageMs": 0.31658346999999987,
+    "p95Ms": 0.5716999999999643,
+    "maxMs": 18.07889999999952,
+    "scope": "recognizeChord + tracker; excludes React/native/DSP"
+  }
+}

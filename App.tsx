@@ -1,3 +1,6 @@
+import { ChordDiagnosticsPanel } from './src/components/ChordDiagnosticsPanel';
+import { ChordPanel } from './src/components/ChordPanel';
+import { chordLabel, recognizeChord } from './src/music/chords';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -44,6 +47,7 @@ export default function App() {
   const simulated = phase === 'idle' && simulatedNotes.length > 0;
   const liveStaffNotes = isPolyphonic ? polyphonicNotes : liveNote ? [liveNote] : [];
   const staffNotes = isLive ? liveStaffNotes : simulated ? simulatedNotes : [];
+  const displayedChord = isLive ? microphone.chord : recognizeChord(staffNotes);
   const listeningButtonDisabled = !available || phase === 'permission' || phase === 'stopping';
   const listeningButtonLabel = phase === 'idle' ? 'Start Listening'
     : phase === 'permission' ? 'Requesting Permission…'
@@ -116,11 +120,15 @@ export default function App() {
                 <Text style={styles.secondary}>{spelling === 'sharp' ? 'Prefer sharps ♯' : 'Prefer flats ♭'}</Text>
               </Pressable>
               {simulated && <Text style={styles.secondary}>Simulated notes</Text>}
+              <ChordPanel result={displayedChord} spelling={spelling} />
               <GrandStaff color="#ECE9F5" notes={staffNotes} />
             </View>
 
             {isPolyphonic ? (
               <View style={styles.notePanel}>
+                <Text accessibilityLiveRegion="polite" style={styles.polyphonicNote}>
+                  Chord Name: {chordLabel(displayedChord, spelling)}
+                </Text>
                 <Text style={styles.secondary}>Detected notes</Text>
                 {polyphonicNotes.length === 0 ? (
                   <Text style={styles.secondary}>{isLive ? 'Waiting for clear notes' : '—'}</Text>
@@ -157,6 +165,9 @@ export default function App() {
             </Pressable>
             {microphone.showDiagnostics && <DetectionDiagnosticsPanel data={microphone.diagnostics}
               listening={isLive} onRecalibrate={microphone.recalibrate} />}
+
+            {microphone.showDiagnostics && isPolyphonic && <ChordDiagnosticsPanel
+              data={microphone.diagnostics?.chord ?? null} spelling={spelling} />}
 
             {message && <Text accessibilityLiveRegion="polite" style={styles.secondary}>{message}</Text>}
             {needsSettings && (

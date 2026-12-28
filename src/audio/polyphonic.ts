@@ -17,7 +17,7 @@ export type PolyphonicConfig = {
 
 export const DEFAULT_POLYPHONIC_CONFIG: Readonly<PolyphonicConfig> = {
   sensitivity: 'normal',
-  maxNotes: 6,
+  maxNotes: 7,
   minRms: 0.0001,
   minPeakRatio: 0.04,
   noiseFloorMultiplier: 8,
