@@ -1,8 +1,10 @@
+import { createNoiseGate, type MicrophoneSensitivity } from './noise.ts';
 import { frequencyToMidi, MAX_PIANO_MIDI, midiToFrequency, MIN_PIANO_MIDI } from '../music/notes.ts';
 import type { PitchReading } from './pitch';
 import { createSpectrum } from './spectrum.ts';
 
 export type PolyphonicConfig = {
+  sensitivity: MicrophoneSensitivity;
   maxNotes: number;
   minRms: number;
   minPeakRatio: number;
@@ -13,8 +15,9 @@ export type PolyphonicConfig = {
 };
 
 export const DEFAULT_POLYPHONIC_CONFIG: Readonly<PolyphonicConfig> = {
+  sensitivity: 'normal',
   maxNotes: 6,
-  minRms: 0.00025,
+  minRms: 0.0001,
   minPeakRatio: 0.04,
   noiseFloorMultiplier: 8,
   harmonicSubtraction: 1,
@@ -47,7 +50,8 @@ export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}
     confidence: 0,
   }));
 
-  return (samples: Float32Array, sampleRate: number): readonly PitchReading[] => {
+  const gate = createNoiseGate(config.sensitivity);
+  const detect = (samples: Float32Array, sampleRate: number): readonly PitchReading[] => {
     readings.length = 0;
     if (samples.length !== SPECTRAL_WINDOW || !Number.isFinite(sampleRate) || sampleRate <= 0) {
       return readings;
@@ -151,7 +155,13 @@ export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}
       note.midi = bestKey + MIN_PIANO_MIDI;
       note.frequency = peakFrequencies[fundamental];
       note.confidence = Math.min(0.99, strength / (strength + cutoff));
-      readings.push(note);
+      let harmonics = 0;
+      for (let index = 0; index < HARMONIC_COUNT; index++) {
+        const peak = harmonicPeaks[bestKey * HARMONIC_COUNT + index];
+        if (peak >= 0 && residual[peak] > cutoff) harmonics++;
+      }
+      // Harmonic support permits weaker chord voices; isolated peaks need stronger evidence.
+      if (note.confidence >= 0.65 && (harmonics > 0 || note.confidence >= 0.85)) readings.push(note);
       residual[fundamental] = 0;
       fundamentals[bestKey] = -1;
       const base = bestKey * HARMONIC_COUNT;
@@ -163,6 +173,13 @@ export function createPolyphonicDetector(options: Partial<PolyphonicConfig> = {}
       }
     }
     return readings;
+  };
+  return (samples: Float32Array, rate: number): readonly PitchReading[] => {
+    const state = gate.inspect(samples, rate);
+    readings.length = 0;
+    const result = state.allowed ? detect(samples, rate) : readings;
+    gate.observe(state.rms, result.length > 0, SPECTRAL_HOP / rate * 1000);
+    return result;
   };
 }
 
@@ -184,7 +201,7 @@ export function createPolyphonicTracker(options: Partial<PolyphonicConfig> = {})
     let membershipChanged = false;
     for (const reading of readings) {
       const key = reading.midi - MIN_PIANO_MIDI;
-      if (key < 0 || key >= KEY_COUNT || present[key]) continue;
+      if (key < 0 || key >= KEY_COUNT || present[key] || !Number.isFinite(reading.confidence) || reading.confidence < 0.65) continue;
       present[key] = 1;
       release[key] = 0;
       if (active[key]) {
@@ -208,7 +225,7 @@ export function createPolyphonicTracker(options: Partial<PolyphonicConfig> = {})
     // Add newly stable notes in detector strength order after releasing old notes.
     for (const reading of readings) {
       const key = reading.midi - MIN_PIANO_MIDI;
-      if (key < 0 || key >= KEY_COUNT || active[key] || onset[key] < config.onsetFrames) continue;
+      if (key < 0 || key >= KEY_COUNT || !present[key] || active[key] || onset[key] < config.onsetFrames) continue;
       if (activeCount >= config.maxNotes) break;
       active[key] = 1;
       activeCount++;

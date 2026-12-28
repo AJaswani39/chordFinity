@@ -22,7 +22,7 @@ export default function App() {
   const spelling = spellingOverride ?? 'sharp';
   const microphone = useLivePitch();
   const {
-    available, phase, mode, reading, provisional, polyphonicReadings, polyphonicTiming,
+    available, phase, mode, reading, polyphonicReadings, polyphonicTiming,
     message, needsSettings, signal,
   } = microphone;
   const isLive = phase === 'listening';
@@ -38,8 +38,8 @@ export default function App() {
     [notes, spellingOverride],
   );
   const liveNote = reading ? midiToNote(reading.midi, spelling) : null;
-  const displayedReading = provisional ?? reading;
-  const displayedNote = provisional ? midiToNote(provisional.midi, spelling) : liveNote;
+  const displayedReading = reading;
+  const displayedNote = liveNote;
   const simulated = phase === 'idle' && simulatedNotes.length > 0;
   const liveStaffNotes = isPolyphonic ? polyphonicNotes : liveNote ? [liveNote] : [];
   const staffNotes = isLive ? liveStaffNotes : simulated ? simulatedNotes : [];
@@ -80,6 +80,21 @@ export default function App() {
                 </Pressable>
               ))}
             </View>
+
+            <Text style={styles.secondary}>Microphone sensitivity · {microphone.sensitivity}</Text>
+            <View style={styles.modeSelector}>
+              {(['low', 'normal', 'high'] as const).map((choice) => (
+                <Pressable key={choice} accessibilityRole="radio"
+                  accessibilityLabel={`${choice} microphone sensitivity`}
+                  accessibilityState={{ checked: microphone.sensitivity === choice, disabled: phase !== 'idle' }}
+                  disabled={phase !== 'idle'} onPress={() => microphone.selectSensitivity(choice)}
+                  style={[styles.modeButton, microphone.sensitivity === choice && styles.selectedMode,
+                    phase !== 'idle' && styles.disabled]}>
+                  <Text style={styles.buttonText}>{choice[0].toUpperCase() + choice.slice(1)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={styles.secondary}>Stop listening to change sensitivity. High helps quiet notes; Low rejects more background noise.</Text>
 
             <Pressable
               accessibilityRole="button"
@@ -126,7 +141,7 @@ export default function App() {
               </View>
             ) : (
               <View style={styles.notePanel}>
-                <Text style={styles.secondary}>{provisional ? 'Estimated note · Confirming…' : 'Detected note'}</Text>
+                <Text style={styles.secondary}>Detected note</Text>
                 <Text style={styles.noteName}>{displayedNote ? `${displayedNote.name}${displayedNote.octave}` : '—'}</Text>
                 <Text style={styles.secondary}>
                   Frequency · {displayedReading ? `${displayedReading.frequency.toFixed(2)} Hz` : '—'}

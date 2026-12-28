@@ -1,3 +1,5 @@
+import { createNoiseGate, periodicAgreement, SENSITIVITY, type MicrophoneSensitivity } from './noise.ts';
+
 export type Pitch = { frequency: number; confidence: number };
 export type PitchDetector = (samples: Float32Array, sampleRate: number) => Pitch | null;
 export type PitchReading = Pitch & { midi: number };
@@ -8,18 +10,18 @@ const MAX_FREQUENCY = 4186.009 * 2 ** (1 / 24);
 const YIN_THRESHOLD = 0.15;
 const NOISY_YIN_THRESHOLD = 0.26;
 // Quiet microphone inputs can still carry a clear pitch. YIN rejects nonperiodic audio above this floor.
-const MIN_RMS = 10 ** (-72 / 20);
 const WINDOW_MS = 80;
 const ATTACK_WINDOW_MS = 40;
 const HOP_MS = 40;
 const ATTACK_HOP_MS = 18;
 const RELEASE_FRAMES = 3;
 
-export function createYinDetector(): PitchDetector {
+export function createYinDetector(sensitivity: MicrophoneSensitivity = 'normal'): PitchDetector {
   let filtered = new Float32Array(0);
   let differences = new Float64Array(0);
 
-  return (samples, sampleRate) => {
+  const gate = createNoiseGate(sensitivity);
+  const detect: PitchDetector = (samples, sampleRate) => {
     if (sampleRate < 2 * MAX_FREQUENCY || samples.length < sampleRate * 0.035) return null;
     if (filtered.length !== samples.length) filtered = new Float32Array(samples.length);
 
@@ -39,7 +41,7 @@ export function createYinDetector(): PitchDetector {
       previousInput = input;
       previousOutput = output;
     }
-    if (!Number.isFinite(energy) || energy < MIN_RMS ** 2 * samples.length) return null;
+    if (!Number.isFinite(energy) || energy < (SENSITIVITY[sensitivity].floor * 0.65) ** 2 * samples.length) return null;
 
     function findPitch(start: number, threshold: number): Pitch | null {
       const length = filtered.length - start;
@@ -92,6 +94,16 @@ export function createYinDetector(): PitchDetector {
     }
     return findPitch(0, NOISY_YIN_THRESHOLD);
   };
+  let previousLength = 0;
+  return (samples, rate) => {
+    const state = gate.inspect(samples, rate);
+    const pitch = state.allowed ? detect(samples, rate) : null;
+    const accepted = pitch && pitch.confidence >= 0.74 &&
+      periodicAgreement(samples, rate, pitch.frequency) >= 0.65 ? pitch : null;
+    gate.observe(state.rms, !!accepted, (previousLength ? 40 : samples.length / rate * 1000));
+    previousLength = samples.length;
+    return accepted;
+  };
 }
 
 export function createPitchTracker() {
@@ -102,6 +114,7 @@ export function createPitchTracker() {
   let missing = 0;
 
   return (reading: PitchReading | null): PitchReading | null => {
+    if (reading && (!Number.isFinite(reading.confidence) || reading.confidence < 0.74)) reading = null;
     if (!reading) {
       candidateMidi = null;
       agreement = 0;
